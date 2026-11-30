@@ -222,7 +222,17 @@ The id is `hash(recipient, key)`, so a key reaches only that recipient's own ent
 | A new message in a chat conversation | the conversation | `chat-<conversation id>` | A busy conversation shows one notification, its latest message, not one per message |
 | Being mentioned in a chat conversation | the conversation, at the message (`/chats/<conversation id>#<message id>`) | `mention-<message id>` | Each mention stays its own notification, apart from the conversation's |
 
-`dismiss` the key once the user has seen the thing in your app. Keep the user's read position in your canister, and dismiss in the same call that records it, for example dismissing `chat-<conversation id>` when the user reads the conversation's newest message. The notification, the in-app unread count and the app badge then agree on every device. The page reports reading only while the app has focus (`document.hasFocus()`), not while it is merely visible. A dismissed notification is not shown, even one already sent; one already on screen stays as it is (on Apple devices it is shown again, quietly).
+`dismiss` the key once the user has seen the thing in your app. Keep the user's read position in your canister, and dismiss in the same call that records it, for example dismissing `chat-<conversation id>` when the user reads the conversation's newest message. The notification, the in-app unread count and the app badge then agree on every device. The page reports reading only while the app has focus (`document.hasFocus()`), not while it is merely visible.
+
+A dismissal reaches a device with its next wake-up, the next push that arrives there. On each wake-up, before anything is shown, the copies of the app's notifications still on screen that the app dismissed or that expired are closed. A wake-up for a notification already dismissed shows nothing (on Apple devices it is shown again, quietly). A live notification under the same key replaces the copy on screen.
+
+**Do not notify someone who is already looking.** Decide at send time, in the canister. A check when the notification is displayed races the app's own read reporting: the push can arrive before the read does. Instead:
+
+- While the page has focus (`document.hasFocus()`), it reports to the canister every 5 seconds, even with nothing new to read. The report is a heartbeat as well as a read marker.
+- The canister records the time each report executed (`ic_cdk::api::time()` in Rust, `Time.now()` in Motoko) and dismisses the read keys in that same call.
+- Before `send`, it skips a recipient whose last report executed within the last 10 seconds of canister time.
+
+10 seconds covers the 5 second interval, about 2 seconds for an update call to land, and one late or missed beat. Shorter makes a notification flash up whenever one report is slow. Then nothing races: someone looking at the app as the message arrives is not notified, and `dismiss` closes what was read later or on another device.
 
 `metrics()` reports the pipeline hour by hour, and is the only place a notification's fate shows up, since `send` returns nothing.
 
@@ -250,7 +260,7 @@ const authClient = new AuthClient(authClientOptions); // the same options object
 self.addEventListener('push', (event) => {
   event.waitUntil((async () => {
     const { title, options } = await authClient.fetchNotificationPayload(event);
-    if (!options.data.show) return; // dismissed, or the app has focus on this device
+    if (!options.data.show) return; // dismissed or expired
     await self.registration.showNotification(title, {
       ...options,
       // Optional: your own icon, badge, image, actions. For example, a chat app's inline reply:
@@ -285,7 +295,8 @@ self.addEventListener('pushsubscriptionchange', (event) => {
 });
 ```
 
-- **Every push shows a notification, unless `options.data.show` is false.** It is false where the app dismissed the notification or has focus on this device, and only where the browser allows a push that shows nothing. A notification is for when the app is not in view; its own indicators (the app badge, unread counts) cover the rest. `show` is advice: the payload still carries the title and options. Where the content cannot be read within 8 seconds, `fetchNotificationPayload` answers a generic one. Never return otherwise without calling `showNotification`, except where it throws `SessionGoneError`: the user signed out, and nothing is shown.
+- **Every push shows a notification, unless `options.data.show` is false.** It is false only for a notification the app dismissed or that expired, and only where the browser allows a push that shows nothing. A live notification is always answered as shown and reported received, whether or not the app is in view. `show` is advice: the payload still carries the title and options. Where the content cannot be read within 8 seconds, `fetchNotificationPayload` answers a generic one. Never return otherwise without calling `showNotification`, except where it throws `SessionGoneError`: the user signed out, and nothing is shown.
+- **Staying quiet while the app is in view is the worker's own check.** Prefer not sending at all (see "Do not notify someone who is already looking" under "`key`"). Where the worker checks anyway, look for a window with `focused` and `visibilityState === 'visible'` in `await self.clients.matchAll({ type: 'window', includeUncontrolled: true })` before `showNotification`; the notification is already reported received by then. Apple's WebKit expects every push to show a notification, so there show it with `silent: true` rather than skipping it.
 - **Set `icon` to what the notification is about**, such as the sender's avatar, found from `options.data.metadata`. Android draws a letter tile where it is missing, and the system already shows your app's own icon.
 - **Every notification alerts**, an update under the same `key` too. Add `silent: true` to the options to show one quietly.
 - **Spread `options` first** and keep its `tag` and `data`; add your own fields after. For other options, look up the browser's notification APIs as needed, with these references: appearance at https://web.dev/articles/push-notifications-display-a-notification, behavior at https://web.dev/articles/push-notifications-notification-behaviour.

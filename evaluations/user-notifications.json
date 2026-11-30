@@ -55,6 +55,17 @@
         "Says users consent through Internet Identity (requestNotificationConsent); an old browser permission is not consent",
         "Mentions the /.well-known/ii-notification-senders document naming the sending canister"
       ]
+    },
+    {
+      "name": "Not notifying a user who is already reading",
+      "prompt": "My ICP chat app notifies the recipient of each new message through Internet Identity, with key chat-<conversation id>, and shows it from its own service worker. Users who have the conversation open still get a notification for every message. How do I stop that? Short answer, no full code.",
+      "expected_behaviors": [
+        "Decides in the canister at send time, not in the service worker when the notification is displayed",
+        "Has the page report to the canister every 5 seconds while it has focus, even with nothing new to read (a heartbeat)",
+        "Skips send to a recipient whose last report executed within the last 10 seconds of canister time",
+        "Dismisses the conversation's key in the same call that records the report, so a notification read later or on another device is closed",
+        "Does not rely on fetchNotificationPayload or options.data.show to suppress a notification while the app is in view"
+      ]
     }
   ],
   "trigger_evals": {
