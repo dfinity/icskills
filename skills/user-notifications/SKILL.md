@@ -226,15 +226,15 @@ The id is `hash(recipient, key)`, so a key reaches only that recipient's own ent
 
 A dismissal reaches a device with its next wake-up, the next push that arrives there. On each wake-up, before anything is shown, the copies of the app's notifications still on screen that the app dismissed or that expired are closed. A wake-up for a notification already dismissed shows nothing (on Apple devices it is shown again, quietly). A live notification under the same key replaces the copy on screen.
 
-**Do not notify someone who is already looking.** Decide at send time, in the canister. A check when the notification is displayed races the app's own read reporting: the push can arrive before the read does. Instead:
+**Do not notify someone who is already looking.** Decide at send time, in the canister. A check when the notification is displayed races the app's own read reporting: the push can arrive before the read does. Instead, key the decision to what a notification is about, the thing its `key` names (for example, a chat conversation):
 
-- The page reports which conversation the person is looking at, every 5 seconds, but only while that conversation is open, the page is visible and focused (`document.visibilityState === 'visible'` and `document.hasFocus()`), and there was real user input (`pointerdown`, `keydown`, `touchstart` or `wheel`) in the last 60 seconds. It reports even with nothing new to read: the report is a heartbeat as well as a read marker.
+- The page reports what it shows, every 5 seconds, but only while that thing is open, the page is visible and focused (`document.visibilityState === 'visible'` and `document.hasFocus()`), and there was real user input (`pointerdown`, `keydown`, `touchstart` or `wheel`) in the last 60 seconds. It reports even with nothing new to read: the report is a heartbeat as well as a read marker.
 - Input, not focus alone: a focused page nobody sits at would silence the user's other devices.
 - The report is a call of its own, made for this purpose. Do not infer presence from the other signed calls the app makes: polling would count as someone looking.
-- The canister records, per recipient and conversation, the time each report executed (`ic_cdk::api::time()` in Rust, `Time.now()` in Motoko), and dismisses that conversation's key in the same call.
-- Before `send`, it skips the recipient for that conversation only when their last report for it executed within the last 10 seconds of canister time. Messages in their other conversations still notify.
+- The canister records, per recipient and thing, the time each report executed (`ic_cdk::api::time()` in Rust, `Time.now()` in Motoko), and dismisses that thing's `key` in the same call.
+- Before `send`, it skips sending about that thing to a recipient whose last report of it executed within the last 10 seconds of canister time. Notifications about anything else still go out.
 
-10 seconds covers the 5 second interval, about 2 seconds for an update call to land, and one late or missed beat. Shorter makes a notification flash up whenever one report is slow. Then nothing races: someone looking at the conversation as the message arrives is not notified, and `dismiss` closes what was read later or on another device.
+10 seconds covers the 5 second interval, about 2 seconds for an update call to land, and one late or missed beat. Shorter makes a notification flash up whenever one report is slow. Then nothing races: someone looking at the thing as its notification would go out is not notified, and `dismiss` closes what was seen later or on another device.
 
 `metrics()` reports the pipeline hour by hour, and is the only place a notification's fate shows up, since `send` returns nothing.
 
