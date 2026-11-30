@@ -61,8 +61,9 @@
       "prompt": "My ICP chat app notifies the recipient of each new message through Internet Identity, with key chat-<conversation id>, and shows it from its own service worker. Users who have the conversation open still get a notification for every message. How do I stop that? Short answer, no full code.",
       "expected_behaviors": [
         "Decides in the canister at send time, not in the service worker when the notification is displayed",
-        "Has the page report to the canister every 5 seconds while it has focus, even with nothing new to read (a heartbeat)",
-        "Skips send to a recipient whose last report executed within the last 10 seconds of canister time",
+        "Has the page report the open conversation to the canister every 5 seconds, only while it is visible and focused and there was real user input (pointer, key, touch or wheel) in the last 60 seconds",
+        "Makes the report a dedicated call rather than inferring presence from other calls such as polling",
+        "Skips send to that recipient only for that conversation, when their last report for it executed within the last 10 seconds of canister time; other conversations still notify",
         "Dismisses the conversation's key in the same call that records the report, so a notification read later or on another device is closed",
         "Does not rely on fetchNotificationPayload or options.data.show to suppress a notification while the app is in view"
       ]

@@ -228,11 +228,13 @@ A dismissal reaches a device with its next wake-up, the next push that arrives t
 
 **Do not notify someone who is already looking.** Decide at send time, in the canister. A check when the notification is displayed races the app's own read reporting: the push can arrive before the read does. Instead:
 
-- While the page has focus (`document.hasFocus()`), it reports to the canister every 5 seconds, even with nothing new to read. The report is a heartbeat as well as a read marker.
-- The canister records the time each report executed (`ic_cdk::api::time()` in Rust, `Time.now()` in Motoko) and dismisses the read keys in that same call.
-- Before `send`, it skips a recipient whose last report executed within the last 10 seconds of canister time.
+- The page reports which conversation the person is looking at, every 5 seconds, but only while that conversation is open, the page is visible and focused (`document.visibilityState === 'visible'` and `document.hasFocus()`), and there was real user input (`pointerdown`, `keydown`, `touchstart` or `wheel`) in the last 60 seconds. It reports even with nothing new to read: the report is a heartbeat as well as a read marker.
+- Input, not focus alone: a focused page nobody sits at would silence the user's other devices.
+- The report is a call of its own, made for this purpose. Do not infer presence from the other signed calls the app makes: polling would count as someone looking.
+- The canister records, per recipient and conversation, the time each report executed (`ic_cdk::api::time()` in Rust, `Time.now()` in Motoko), and dismisses that conversation's key in the same call.
+- Before `send`, it skips the recipient for that conversation only when their last report for it executed within the last 10 seconds of canister time. Messages in their other conversations still notify.
 
-10 seconds covers the 5 second interval, about 2 seconds for an update call to land, and one late or missed beat. Shorter makes a notification flash up whenever one report is slow. Then nothing races: someone looking at the app as the message arrives is not notified, and `dismiss` closes what was read later or on another device.
+10 seconds covers the 5 second interval, about 2 seconds for an update call to land, and one late or missed beat. Shorter makes a notification flash up whenever one report is slow. Then nothing races: someone looking at the conversation as the message arrives is not notified, and `dismiss` closes what was read later or on another device.
 
 `metrics()` reports the pipeline hour by hour, and is the only place a notification's fate shows up, since `send` returns nothing.
 
