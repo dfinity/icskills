@@ -309,7 +309,7 @@ const authClient = new AuthClient(authClientOptions); // the same options object
 self.addEventListener('push', (event) => {
   event.waitUntil((async () => {
     const { title, options } = await authClient.fetchNotificationPayload(event);
-    if (!options.data.show) return; // dismissed or expired
+    if (options.data.dismissed) return; // dismissed or expired
     await self.registration.showNotification(title, {
       ...options,
       // Optional: your own icon, badge, image, actions. For example, a chat app's inline reply:
@@ -344,7 +344,7 @@ self.addEventListener('pushsubscriptionchange', (event) => {
 });
 ```
 
-- **Every push shows a notification, unless `options.data.show` is false.** It is false only for a notification the app dismissed or that expired, and only where that is allowed: anywhere but Apple devices, and on Apple devices only where another of the app's notifications stays on screen. A live notification is always answered as shown and reported received. To spare someone already looking at the app, do not send to them: see "Do not notify someone who is already looking" under "`key`". The worker needs no in-view check of its own. `show` is advice: the payload still carries the title and options. Where the content cannot be read within 8 seconds, `fetchNotificationPayload` answers a generic one. Never return otherwise without calling `showNotification`, except where it throws `SessionGoneError`: the user signed out, and nothing is shown.
+- **Every push shows a notification, unless `options.data.dismissed` is true.** It is true only for a notification the app dismissed or that expired, and only where showing nothing is allowed: anywhere but Apple devices, and on Apple devices only where another of the app's notifications stays on screen. A live notification is always answered as shown and reported received. To spare someone already looking at the app, do not send to them: see "Do not notify someone who is already looking" under "`key`". The worker needs no in-view check of its own. `dismissed` is advice: the payload still carries the title and options. Where the content cannot be read within 8 seconds, `fetchNotificationPayload` answers a generic one. Never return otherwise without calling `showNotification`, except where it throws `SessionGoneError`: the user signed out, and nothing is shown.
 - **Set `icon` to what the notification is about**, such as the sender's avatar, found from `options.data.metadata`. Android draws a letter tile where it is missing, and the system already shows your app's own icon.
 - **Every notification alerts**, an update under the same `key` too. Add `silent: true` to the options to show one quietly.
 - **Spread `options` first** and keep its `tag` and `data`; add your own fields after. For other options, look up the browser's notification APIs as needed, with these references: appearance at https://web.dev/articles/push-notifications-display-a-notification, behavior at https://web.dev/articles/push-notifications-notification-behaviour.

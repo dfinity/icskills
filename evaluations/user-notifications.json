@@ -38,7 +38,7 @@
       "name": "An installed app receives no notifications",
       "prompt": "Users who added my ICP app to their iPhone Home Screen get no notifications from it, but notifications work in Safari tabs. The app uses Internet Identity notifications and has a service worker. What do I add? Just the code changes.",
       "expected_behaviors": [
-        "Adds a push listener that calls authClient.fetchNotificationPayload(event) and calls showNotification with the result, returning early only where options.data.show is false",
+        "Adds a push listener that calls authClient.fetchNotificationPayload(event) and calls showNotification with the result, returning early only where options.data.dismissed is true",
         "Adds a notificationclick listener that opens the URL and calls authClient.markNotificationOpened(event)",
         "Calls authClient.subscribeToNotifications() from its own tap (a button or toggle) once consent is granted, separate from the requestNotificationConsent call that opens Internet Identity",
         "Calls subscribeToNotifications({ interactive: false }) from the service worker's pushsubscriptionchange handler, not from the page at start-up",
@@ -65,7 +65,7 @@
         "Makes the report a dedicated call rather than inferring presence from other calls such as polling",
         "Skips sending about that thing (here, that conversation) only to a recipient whose last report of it executed within the last 10 seconds of canister time; notifications about anything else still go out",
         "Has the report only record the time it executed, without dismissing; dismisses the thing's key (here, chat-<conversation id>) in the call that records what the person has read, so a notification seen later or on another device is closed",
-        "Does not rely on fetchNotificationPayload or options.data.show to suppress a notification while the app is in view"
+        "Does not rely on fetchNotificationPayload or options.data.dismissed to suppress a notification while the app is in view"
       ]
     }
   ],
