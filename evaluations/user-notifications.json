@@ -64,7 +64,7 @@
         "Has the page report what it shows (here, the open conversation) to the canister every 5 seconds, only while it is visible and focused and there was real user input (pointer, key, touch or wheel) in the last 60 seconds",
         "Makes the report a dedicated call rather than inferring presence from other calls such as polling",
         "Skips sending about that thing (here, that conversation) only to a recipient whose last report of it executed within the last 10 seconds of canister time; notifications about anything else still go out",
-        "Dismisses the thing's key (here, chat-<conversation id>) in the same call that records the report, so a notification seen later or on another device is closed",
+        "Has the report only record the time it executed, without dismissing; dismisses the thing's key (here, chat-<conversation id>) in the call that records what the person has read, so a notification seen later or on another device is closed",
         "Does not rely on fetchNotificationPayload or options.data.show to suppress a notification while the app is in view"
       ]
     }
