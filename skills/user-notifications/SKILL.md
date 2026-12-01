@@ -116,7 +116,7 @@ Serve from the **primary origin**, the same origin as `/.well-known/ii-app-metad
 
 Library: `identity-notifications`, same `send` in both languages, different wiring. Rust is on crates.io, Motoko on Mops (requires moc 2.0.0 or later).
 
-**Rust** needs `endpoints!()` plus three stable `MemoryId`s handed to `init` (see "Upgrades"). **Motoko** needs neither: the mixin brings the endpoints and keeps its own state. Do not tell a Motoko user to pass memory ids; there are none.
+**Rust** needs `endpoints!()` plus four stable `MemoryId`s handed to `init` (see "Upgrades"). **Motoko** needs no memory ids: the mixin brings the endpoints, and the app declares the library's state as a stable field and passes it to the mixin. Do not tell a Motoko user to pass memory ids; there are none.
 
 ```toml
 identity-notifications = "0.2"
@@ -124,7 +124,8 @@ identity-notifications = "0.2"
 
 ```rust
 use identity_notifications as notifications;
-use identity_notifications::{Memories, Notification};
+use identity_notifications::{ErrorSeen, Memories, Notification, Value};
+use std::time::Duration;
 
 notifications::endpoints!();          // the endpoints II calls back on
 
@@ -137,35 +138,52 @@ fn init_notifications() {
             entries: MemoryId::new(10),
             content: MemoryId::new(11),
             metrics: MemoryId::new(12),
-        })
+            state: MemoryId::new(13),
+        }, Some(on_notification_error)) // or None
     });
+}
+
+// Called from the library's own timer, never inside send.
+fn on_notification_error(error: &ErrorSeen) {
+    ic_cdk::println!("notification {:?}: {}", error.kind, error.detail);
 }
 
 notifications::send(to, Notification {
     title: "New message".into(),
-    body: text,
-    url: Some(format!("https://chat.example.com/chats/{from}")),
+    body: Some(text),                          // optional; title is required
+    url: Some(format!("/chats/{from}")),       // a path: the library puts notification_origin in front
     key: Some(format!("chat-{from}")),
-    metadata: Some(from.to_text()), // the app's own service worker reads it from options.data.metadata
+    expires_in: Some(Duration::from_secs(24 * 60 * 60)),
+    // the app's own service worker reads it from options.data.metadata
+    metadata: Some(vec![("sender".into(), Value::Text(from.to_text()))]),
     ..Default::default()
 });
 ```
 
 ```motoko
 import Notifications "mo:identity-notifications";
+import NotificationState "mo:identity-notifications/State";
+import Types "mo:identity-notifications/Types";
+import Debug "mo:core/Debug";
 
 actor {
-  include Notifications<system>();
+  let notificationState = NotificationState.initState();
+  // The second argument is an error handler, or null. It is called from the
+  // library's own timer, never inside send.
+  include Notifications<system>(notificationState, ?(func(error : Types.ErrorSeen) {
+    Debug.print(debug_show (error.kind) # ": " # error.detail)
+  }));
 
   notifications.send<system>(to, {
     title = "New message";
-    body = text;
-    url = ?("https://chat.example.com/chats/" # caller.toText());
+    body = ?text;                           // optional; title is required
+    url = ?("/chats/" # caller.toText());   // a path: the library puts notification_origin in front
     key = ?("chat-" # caller.toText());
     urgency = null;
-    expiresAt = null;
+    expiresIn = ?(#days 1);
     funnel = null;
-    metadata = ?(caller.toText()); // the app's own service worker reads it from options.data.metadata
+    // the app's own service worker reads it from options.data.metadata
+    metadata = ?[("sender", #Text(caller.toText()))];
   })
 }
 ```
@@ -185,24 +203,45 @@ canisters:
 
 Set `notification_derivation_origin` only when the frontend signs in with a `derivationOrigin` (`user-sign-in` skill): set it to that origin. The senders document is then served there, and it must list the frontend in `/.well-known/ii-alternative-origins`. Leave it out when the frontend signs in as itself.
 
+In a Motoko actor with an enhanced-migration chain, declare the state type-only, `let notificationState : NotificationState.State;`, and give it `NotificationState.initState()` in the migration that introduces it.
+
+### What `send` does with its input
+
+`send` never refuses a notification for what is in it. It fixes what does not fit and sends anyway:
+
+| Field | Limit | Beyond it |
+|---|---|---|
+| `title` (required) | one line, 128 characters | Cut with "…"; line breaks and tabs become spaces. An empty title goes out blank. |
+| `body` (optional) | 1024 characters | Cut with "…"; line breaks are kept. |
+| `url` | 2048 characters | Dropped, so a tap opens the app's root. |
+| `funnel` | 64 characters | Cut. An empty name is no funnel. |
+| `metadata` | nested 8 deep | Dropped on its own; the rest of the notification is sent. |
+
+Control characters and bidi overrides are removed from the text fields. A notification to the anonymous principal is dropped. Passing user input straight through is therefore safe: one large body cannot push other notifications out.
+
+Give `url` as a path, such as `/chats/7`: the device receives it with `notification_origin` in front, so the canister never needs its own origin. An absolute url on `notification_origin` is kept as its path. An absolute `https://` url elsewhere is kept, for another frontend of the same derivation origin; any other scheme, or `//host`, is dropped.
+
+Each fix is counted in `metrics()` (see "Errors in `metrics()`").
+
 ## The optional fields
 
 | Field | Default | What it is for |
 |---|---|---|
-| `url` | none | Where acting on it takes the user, for example the article, or the conversation. Must be the sending origin or one of its alternative origins; II refuses anything else. |
+| `body` | none | The text under the title. `Option<String>` / `?Text`. |
+| `url` | none | Where acting on it takes the user, for example the article, or the conversation. A path, such as `/chats/7`. An absolute `https://` url must be the sending origin or one of its alternative origins; II refuses anything else. |
 | `key` | none | What the notification is *about*, for example the article or the conversation. A second send under the same key **updates** that notification instead of adding another, and it is what `dismiss(recipient, key)` names. |
 | `urgency` | `Normal` | `VeryLow`, `Low`, `Normal`, `High`. Schedules this notification against the origin's other traffic. **Not a rendering hint**, and honoured on channels with no tray. |
-| `expiresAt` (Rust: `expires_at`) | an hour | How long this is still worth sending. Set past the default for anything that matters later; short for anything worthless once the moment passes. |
-| `metadata` | none | App-defined text for your own service worker, for example the sender's id. Only the recipient can read it, and Internet Identity never shows it. |
+| `expiresIn` (Rust: `expires_in`) | an hour | How long this is still worth sending, a duration from the send: Rust `std::time::Duration`, Motoko `Time.Duration` (`#minutes 5`, `#hours 6`, `#days 1`). Zero is the default hour; more than a day is cut to a day. Set past the default for anything that matters later; short for anything worthless once the moment passes. |
+| `metadata` | none | Data for your own service worker, for example the sender's id: a map from text to `Value` (blob, text, nat, int, array or map). Only the recipient can read it, and Internet Identity never shows it. |
 | `funnel` | none | Which funnel to count it in. A label per notification is an unbounded set of rows: use one per campaign or kind, not per send. |
 
-## Choosing `urgency` and `expiresAt`
+## Choosing `urgency` and `expiresIn`
 
-Different questions: `urgency` is where this sits against the origin's **other traffic**, `expiresAt` is whether it is still worth showing when it could be. Pick both together.
+Different questions: `urgency` is where this sits against the origin's **other traffic**, `expiresIn` is whether it is still worth showing when it could be. Pick both together.
 
-**Unset is an hour**, so anything still worth delivering later needs an explicit value, up to a day: Internet Identity cuts anything longer to a day. It is not a tray lifetime: a delivered notification stays until the user clears it. `expiresAt` bounds how long the notification is still worth sending at all.
+**Unset is an hour**, so anything still worth delivering later needs an explicit value, up to a day: anything longer is cut to a day. It is not a tray lifetime: a delivered notification stays until the user clears it. `expiresIn` bounds how long the notification is still worth sending at all.
 
-| Sending | `urgency` | `expiresAt` | Why |
+| Sending | `urgency` | `expiresIn` | Why |
 |---|---|---|---|
 | Security alert, new sign-in | `High` | a day | Ahead of other traffic, and worth seeing late, so set past the hour default. |
 | New chat message, one `key` per conversation | `Normal` | a day | The latest replaces the earlier ones, so it is still worth delivering late. |
@@ -237,6 +276,14 @@ A dismissal reaches a device with its next wake-up, the next push that arrives t
 10 seconds covers the 5 second interval, about 2 seconds for an update call to land, and one late or missed beat. Shorter makes a notification flash up whenever one report is slow. Then nothing races: someone looking at the thing as its notification would go out is not notified, and `dismiss` closes what was seen later or on another device.
 
 `metrics()` reports the pipeline hour by hour, and is the only place a notification's fate shows up, since `send` returns nothing.
+
+### Errors in `metrics()`
+
+Each hour in `metrics()` has `errors`, how often each `ErrorKind` happened in it: input `send` fixed (`TitleTooLong`, `BodyCharacters`, `UrlInvalid`, `ExpiryTooFar`, `MetadataTooDeep` and so on), refusals and failed calls to Internet Identity (`NoSuchRecipient`, `NoChannel`, `CallFailed`), configuration problems (`OriginUnset`, `SenderUnset`, `NotAuthorizedSender`, `NotListedFrontend`), and notifications lost unseen (`ExpiredUnsent`, `ExpiredUnseen`, `Evicted`, `OverCapacity`, `AnonymousRecipient`). In Motoko the kinds are variants, such as `#titleTooLong`.
+
+`recent_errors` (Motoko `recentErrors`) holds the last 50 as `ErrorSeen`, newest first: the kind, the field, **the value the app gave**, the recipient, the key and a detail. That is user data, such as a chat message given as a title. A method the app writes to expose metrics returns what it derives from them, such as the hours and the funnels, never the `Metrics` record as it is.
+
+The error handler passed to `init` (Rust) or the mixin (Motoko) is called with each `ErrorSeen` from the library's own timer, never inside `send`, so it cannot fail the call that sent. At most 100 reports wait for it. Pass `None` / `null` to read errors from `metrics()` only.
 
 ## What the app does and does not own
 
@@ -420,9 +467,19 @@ Keep the labels to these words: users want a switch, not where delivery happens.
 
 ## Upgrades
 
-**Moving to Rust 0.2.0 or Motoko 0.4.0:** `Misconfigured` gains a variant and `Content` gains `dismissed`, so a canister that returns `metrics()` or `Content` from its own Candid method changes its interface in a breaking way, and `icp canister install` asks you to confirm.
+**Moving to Rust 0.2.0 or Motoko 0.4.0:** `Misconfigured` gains a variant and `Content` gains `dismissed`, so a canister that returns `metrics()` or `Content` from its own Candid method changes its interface in a breaking way, and `icp canister install` asks you to confirm. Code changes, in both languages:
 
-**Motoko: nothing to do.** There is no post-upgrade call to make and no ids to pass back in.
+- Rust: pass a fourth `MemoryId`, one nothing else in the canister uses, as `Memories.state`, and a third argument to `init`, `None` or an error handler. Motoko: declare `notificationState` and pass it, with `null` or an error handler, to `include Notifications<system>(notificationState, null)`.
+- Make `body` optional: wrap it in `Some` / `?`.
+- Replace `expires_at` / `expiresAt`, an instant, with `expires_in` / `expiresIn`, a duration from the send.
+- Give `url` as a path where it is on the app's own frontend.
+- Build `metadata` as a map from text to `Value`, and add `metadata = null` to every Motoko notification that sets none.
+- Return what the app derives from `metrics()` in any method that exposes it, rather than the `Metrics` record with its `recent_errors`.
+- Handle the new `Misconfigured` variant (`NotListedFrontend` / `#notListedFrontend`) in any match that names every one.
+
+The upgrade starts the outbox and the metrics empty: notifications still queued are dropped, nothing is migrated, and nothing traps.
+
+**Motoko: nothing to do on later upgrades.** The state lives in the stable field the app declared; there is no post-upgrade call to make and no ids to pass back in.
 
 **Rust: call `init` again from `post_upgrade`.** No timer survives a canister upgrade, so without that second call anything already queued stays queued and is never sent. It is not optional and it is not a no-op on a canister that was running a moment ago.
 
@@ -437,3 +494,4 @@ Pass the same `MemoryId`s every time. Renumbering them on a running canister poi
 5. **Expecting a Safari installed app to receive notifications without its own service worker.** Internet Identity's own delivery does not reach it. See "Delivering through your own service worker".
 6. **Returning from the `push` handler without showing a notification.** iOS revokes the subscription after a few, and Chrome shows its own "updated in the background" notice. Always show what `fetchNotificationPayload` answers.
 7. **Keeping the app's own push subscription next to Internet Identity's.** A service worker holds one push subscription, and `subscribeToNotifications` replaces it. See "Moving from your own push notifications".
+8. **Returning `metrics()` as it is from a public method.** Its `recent_errors` hold the values the app sent, such as message text, and who they were for. Return what you derive from it. See "Errors in `metrics()`".
