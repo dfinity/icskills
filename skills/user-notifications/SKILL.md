@@ -211,8 +211,8 @@ In a Motoko actor with an enhanced-migration chain, declare the state type-only,
 
 | Field | Limit | Beyond it |
 |---|---|---|
-| `title` (required) | one line, 128 characters | Cut with "…"; line breaks and tabs become spaces. An empty title goes out blank. |
-| `body` (optional) | 1024 characters | Cut with "…"; line breaks are kept. |
+| `title` (required) | one line, 128 characters | Cut; line breaks and tabs become spaces. An empty title goes out blank. |
+| `body` (optional) | 1024 characters | Cut; line breaks are kept. |
 | `url` | 2048 characters | Dropped, so a tap opens the app's root. |
 | `funnel` | 64 characters | Cut. An empty name is no funnel. |
 | `metadata` | nested 8 deep | Dropped on its own; the rest of the notification is sent. |
