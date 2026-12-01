@@ -366,7 +366,7 @@ const [identity, { granted }] = await Promise.all([
 
 This records consent only. The device is not on yet.
 
-**2. In the app, they turn this device on.** Once consent is granted (right after sign-in, and on load for a signed-in user), read `getDeviceNotificationStatus()`. Where it answers `'none'` and permission is already `'granted'`, call `subscribeToNotifications()` at once: it asks nothing, so it needs no click. Where permission is `'default'`, show a banner whose click handler calls `subscribeToNotifications()`, which opens the notification permission prompt. Where it answers `'off'`, the user turned this device off: do neither. In an app installed from Safari nothing arrives until then, so offer "Get notifications on this device". Elsewhere Internet Identity already delivers them, so offer what the app adds, such as "Get richer notifications, like quick replies".
+**2. In the app, they turn this device on.** Once consent is granted (right after sign-in, and on load for a signed-in user), read `getDeviceNotificationStatus()`. Where it answers `'not-subscribed'` and permission is already `'granted'`, call `subscribeToNotifications()` at once: it asks nothing, so it needs no click. Where permission is `'default'`, show a banner whose click handler calls `subscribeToNotifications()`, which opens the notification permission prompt. Where it answers `'disabled'`, the user turned this device off: do neither. In an app installed from Safari nothing arrives until then, so offer "Get notifications on this device". Elsewhere Internet Identity already delivers them, so offer what the app adds, such as "Get richer notifications, like quick replies".
 
 ```javascript
 const { granted } = await authClient.getNotificationConsentStatus();
@@ -374,10 +374,10 @@ const canUseOwnServiceWorker = 'serviceWorker' in navigator && 'PushManager' in 
 const device = canUseOwnServiceWorker && granted
   ? await authClient.getDeviceNotificationStatus()
   : undefined;
-if (device === 'none' && Notification.permission === 'granted') {
+if (device === 'not-subscribed' && Notification.permission === 'granted') {
   await authClient.subscribeToNotifications();
 }
-const showBanner = device === 'none' && Notification.permission === 'default';
+const showBanner = device === 'not-subscribed' && Notification.permission === 'default';
 const bannerText = navigator.standalone === true
   ? 'Get notifications on this device'
   : 'Get richer notifications, like quick replies';
@@ -386,7 +386,7 @@ const bannerText = navigator.standalone === true
 const permission = await authClient.subscribeToNotifications();
 ```
 
-- `getDeviceNotificationStatus()` answers `'on'`, `'off'` (the user turned this device off) or `'none'` (neither), for the signed-in account, from Internet Identity.
+- `getDeviceNotificationStatus()` answers `'subscribed'`, `'disabled'` (the user turned this device off) or `'not-subscribed'` (neither), for the signed-in account, from Internet Identity.
 - `'denied'`: hide the banner.
 - It **replaces any push subscription** the service worker holds: remove the app's own push code first.
 - Sign-in, consent, sign-out and `pushsubscriptionchange` keep the subscription current. Beyond step 2's call, the page calls nothing else.
@@ -417,8 +417,8 @@ async function readToggle() {
   if (!consent.granted) return 'off';
   if (Notification.permission === 'denied') return 'blocked';
   const device = await authClient.getDeviceNotificationStatus();
-  if (device === 'on') return 'device-on';
-  if (device === 'off') return 'device-off';
+  if (device === 'subscribed') return 'device-on';
+  if (device === 'disabled') return 'device-off';
   return 'on';
 }
 
