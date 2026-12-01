@@ -71,7 +71,7 @@ Asking at any later moment needs a control of its own.
 
 ### A toggle, later
 
-A settings toggle shows whether your app may notify the user, and turns it on or off. Handle `click`, not `change`: turning on opens Internet Identity, which needs the click itself. With your own service worker, use "A notifications toggle" instead.
+A settings toggle shows whether your app may notify the user, and turns it on or off. Handle `click`, not `change`: turning on opens Internet Identity, which needs the click itself. With your own service worker, use the setup button and switch in "In the page" instead.
 
 ```javascript
 let granted = false;
@@ -124,7 +124,7 @@ identity-notifications = "0.2"
 
 ```rust
 use identity_notifications as notifications;
-use identity_notifications::{ErrorSeen, Memories, Notification, Value};
+use identity_notifications::{ErrorSeen, Memories, Notification};
 use std::time::Duration;
 
 notifications::endpoints!();          // the endpoints II calls back on
@@ -154,8 +154,8 @@ notifications::send(to, Notification {
     url: Some(format!("/chats/{from}")),       // a path: the library puts notification_origin in front
     key: Some(format!("chat-{from}")),
     expires_in: Some(Duration::from_secs(24 * 60 * 60)),
-    // the app's own service worker reads it from options.data.metadata
-    metadata: Some(vec![("sender".into(), Value::Text(from.to_text()))]),
+    // Optional: data for the app's own service worker, read there as options.data.metadata.
+    // metadata: Some(vec![("sender".into(), Value::Text(from.to_text()))]),
     ..Default::default()
 });
 ```
@@ -182,8 +182,9 @@ actor {
     urgency = null;
     expiresIn = ?(#days 1);
     funnel = null;
-    // the app's own service worker reads it from options.data.metadata
-    metadata = ?[("sender", #Text(caller.toText()))];
+    metadata = null;
+    // Optional: data for the app's own service worker, read there as options.data.metadata.
+    // metadata = ?[("sender", #Text(caller.toText()))];
   })
 }
 ```
@@ -312,7 +313,9 @@ self.addEventListener('push', (event) => {
     if (options.data.dismissed) return; // dismissed or expired
     await self.registration.showNotification(title, {
       ...options,
-      // Optional: your own icon, badge, image, actions. For example, a chat app's inline reply:
+      // Optional: an icon for what it is about, such as the sender's avatar, from the canister's metadata.
+      // icon: avatarUrl(options.data.metadata?.sender),
+      // Optional: your own badge, image, actions. For example, a chat app's inline reply:
       // actions: [{ action: 'reply', type: 'text', title: 'Reply', placeholder: 'Message' }],
     });
   })());
@@ -344,8 +347,7 @@ self.addEventListener('pushsubscriptionchange', (event) => {
 });
 ```
 
-- **Every push shows a notification, unless `options.data.dismissed` is true.** It is true only for a notification the app dismissed or that expired, and only where showing nothing is allowed: anywhere but Apple devices, and on Apple devices only where another of the app's notifications stays on screen. A live notification is always answered as shown and reported received. To spare someone already looking at the app, do not send to them: see "Do not notify someone who is already looking" under "`key`". The worker needs no in-view check of its own. `dismissed` is advice: the payload still carries the title and options. Where the content cannot be read within 8 seconds, `fetchNotificationPayload` answers a generic one. Never return otherwise without calling `showNotification`, except where it throws `SessionGoneError`: the user signed out, and nothing is shown.
-- **Set `icon` to what the notification is about**, such as the sender's avatar, found from `options.data.metadata`. Android draws a letter tile where it is missing, and the system already shows your app's own icon.
+- **Every push shows a notification, unless `options.data.dismissed` is true.** It is true only for a notification the app dismissed or that expired, and only where showing nothing is allowed: anywhere but Apple devices, and on Apple devices only where another of the app's notifications stays on screen. On Chrome, a push answered with nothing while no tab of the app is visible spends a small allowance; a dismissal that lands before its push fits within it in almost every case, and only past it does Chrome show its own "updated in the background" notice. Spending it is the better experience than showing a dismissed notification again, so the app has nothing to do. A live notification is always answered as shown and reported received. To spare someone already looking at the app, do not send to them: see "Do not notify someone who is already looking" under "`key`". The worker needs no in-view check of its own. `dismissed` is advice: the payload still carries the title and options. Where the content cannot be read within 8 seconds, `fetchNotificationPayload` answers a generic one. Never return otherwise without calling `showNotification`, except where it throws `SessionGoneError`: the user signed out, and nothing is shown.
 - **Every notification alerts**, an update under the same `key` too. Add `silent: true` to the options to show one quietly.
 - **Spread `options` first** and keep its `tag` and `data`; add your own fields after. For other options, look up the browser's notification APIs as needed, with these references: appearance at https://web.dev/articles/push-notifications-display-a-notification, behavior at https://web.dev/articles/push-notifications-notification-behaviour.
 - **`data.url` is set only for a URL on the service worker's origin**; any other falls back to `registration.scope`.
@@ -366,90 +368,71 @@ const [identity, { granted }] = await Promise.all([
 
 This records consent only. The device is not on yet.
 
-**2. In the app, they turn this device on.** Once consent is granted (right after sign-in, and on load for a signed-in user), read `getDeviceNotificationStatus()`. Where it answers `'not-subscribed'` and permission is already `'granted'`, call `subscribeToNotifications()` at once: it asks nothing, so it needs no click. Where permission is `'default'`, show a banner whose click handler calls `subscribeToNotifications()`, which opens the notification permission prompt. Where it answers `'disabled'`, the user turned this device off: do neither. In an app installed from Safari nothing arrives until then, so offer "Get notifications on this device". Elsewhere Internet Identity already delivers them, so offer what the app adds, such as "Get richer notifications, like quick replies".
+**2. In the app, they set up this device.** Notification settings show a setup button until this device is set up, then a switch about this app only. The setup button walks the steps one click at a time, because each step opens something and needs the click itself:
+
+| Step | Button | A click |
+|---|---|---|
+| No consent | "Get notifications in this app" in an app installed from Safari, "Get richer notifications" elsewhere | Opens Internet Identity to consent |
+| `'not-subscribed'` | The same | Subscribes this device, opening the notification permission prompt if needed |
+| Subscribed, but ICP Alerts may still show this app's notifications (app installed from Safari) | "Only receive notifications in this app" | Opens Safari to confirm the link |
+
+Before setup, the user may already get the app's notifications: Internet Identity delivers them to the browser, and on iOS to ICP Alerts, where tapping one opens the site in Safari rather than the installed app. Setting up makes them the app's own. The banner is the same button, so dismissing the banner leaves the button in the settings.
+
+Once set up, the switch is about this app on this device: off calls `unsubscribeFromNotifications()`, on calls `subscribeToNotifications()`. Both leave the user's consent and their other devices as they are. Once linked, off also keeps ICP Alerts from showing them.
+
+Without a service worker of its own (no Web Push in this browser), the app shows the account switch from "A toggle, later" instead.
 
 ```javascript
-const { granted } = await authClient.getNotificationConsentStatus();
 const canUseOwnServiceWorker = 'serviceWorker' in navigator && 'PushManager' in window;
-const device = canUseOwnServiceWorker && granted
-  ? await authClient.getDeviceNotificationStatus()
-  : undefined;
-if (device === 'not-subscribed' && Notification.permission === 'granted') {
-  await authClient.subscribeToNotifications();
-}
-const showBanner = device === 'not-subscribed' && Notification.permission === 'default';
-const bannerText = navigator.standalone === true
-  ? 'Get notifications on this device'
-  : 'Get richer notifications, like quick replies';
+const isSafariInstalledApp = navigator.standalone === true;
 
-// In the banner's click handler:
-const permission = await authClient.subscribeToNotifications();
-```
-
-- `getDeviceNotificationStatus()` answers `'subscribed'`, `'disabled'` (the user turned this device off) or `'not-subscribed'` (neither), for the signed-in account, from Internet Identity.
-- `'denied'`: hide the banner.
-- It **replaces any push subscription** the service worker holds: remove the app's own push code first.
-- Sign-in, consent, sign-out and `pushsubscriptionchange` keep the subscription current. Beyond step 2's call, the page calls nothing else.
-
-**3. On iOS and macOS, avoid duplicates.** If the user also gets Internet Identity's notifications on this device (in ICP Alerts on iOS, in Safari on macOS), your app's notifications show up there as well as in your app. When `getSameDeviceLinkStatus()` reports this, offer "Only receive notifications in this app":
-
-```javascript
-const showOffer = (await authClient.getSameDeviceLinkStatus()) === 'other-path-may-deliver';
-
-// In the offer's click handler:
-await authClient.requestSameDeviceLink();
-```
-
-It opens Safari to confirm; after that, your app's notifications arrive only in your app. Check after step 2 and in the notification settings; outside an app installed from Safari the offer never shows.
-
-### A notifications toggle
-
-For users who dismissed the banner, and for turning notifications off and on later. One switch, whose scope follows the device: where it is on or turned off through your own service worker, the switch is per device, and off stops this device only, leaving the user's consent and their other devices as they are. Otherwise it is per account, as in "A toggle, later". Handle `click`, not `change`: opening Internet Identity and the permission prompt needs the click itself. Read the state when rendering, not in the handler, so nothing is awaited before those calls.
-
-```javascript
-async function readToggle() {
-  if (!('serviceWorker' in navigator && 'PushManager' in window)) return 'unavailable';
+async function readNotifications() {
+  if (!canUseOwnServiceWorker) return { show: 'account' }; // "A toggle, later"
   const consent = await authClient.getNotificationConsentStatus().catch((error) => {
     if (error instanceof NotificationsUnsupportedError) return undefined;
     throw error;
   });
-  if (consent === undefined) return 'unavailable';
-  if (!consent.granted) return 'off';
-  if (Notification.permission === 'denied') return 'blocked';
+  if (consent === undefined) return { show: 'nothing' };
+  if (!consent.granted) return { show: 'setup', step: 'consent' };
+  if (Notification.permission === 'denied') return { show: 'blocked' };
   const device = await authClient.getDeviceNotificationStatus();
-  if (device === 'subscribed') return 'device-on';
-  if (device === 'disabled') return 'device-off';
-  return 'on';
+  if (device === 'not-subscribed') {
+    // Nothing to ask: subscribe without a click.
+    if (Notification.permission !== 'granted') return { show: 'setup', step: 'subscribe' };
+    await authClient.subscribeToNotifications();
+    return readNotifications();
+  }
+  if (device === 'subscribed' && isSafariInstalledApp
+      && (await authClient.getSameDeviceLinkStatus()) === 'other-path-may-deliver') {
+    return { show: 'setup', step: 'link' };
+  }
+  return { show: 'switch', on: device === 'subscribed' };
 }
 
-let state;
-readToggle().then((read) => render((state = read)));
+let view;
+readNotifications().then((read) => render((view = read)));
+
+// The setup button's click handler, and the banner's:
+setupButton.addEventListener('click', async () => {
+  if (view.step === 'consent') await authClient.requestNotificationConsent();
+  else if (view.step === 'subscribe') await authClient.subscribeToNotifications();
+  else await authClient.requestSameDeviceLink();
+  render((view = await readNotifications()));
+});
 
 toggle.addEventListener('click', async () => {
-  if (state === 'off') {
-    const { granted } = await authClient.requestNotificationConsent();
-    if (granted && Notification.permission === 'granted') await authClient.subscribeToNotifications();
-  } else if (state === 'on') {
-    await authClient.revokeNotificationConsent();
-  } else if (state === 'device-off') {
-    await authClient.subscribeToNotifications();
-  } else if (state === 'device-on') {
-    await authClient.unsubscribeFromNotifications(); // this device only
-  }
-  render((state = await readToggle()));
+  if (view.on) await authClient.unsubscribeFromNotifications(); // this app, this device
+  else await authClient.subscribeToNotifications();
+  render((view = await readNotifications()));
 });
 ```
 
-| State | Shows | A click |
-|---|---|---|
-| `'off'` | "Off" | Opens Internet Identity to consent |
-| `'on'` | "On all your devices" | Withdraws consent, on every device |
-| `'device-off'` | "Off on this device" | Turns this device on, opening the notification permission prompt if needed |
-| `'device-on'` | "On this device", plus step 3's offer | Turns this device off |
-| `'blocked'` | Off, disabled | Nothing: point to the browser's site settings |
-| `'unavailable'` | Hidden | |
-
-Keep the labels to these words: users want a switch, not where delivery happens. A device turned off stays off, also after the app is uninstalled. If the user later signs in on that browser (the site after uninstalling on desktop or Android, or Safari after turning it off in the iPhone Home Screen app), Internet Identity's allow screen asks again. Nothing for the app to do.
+- Handle `click`, not `change`, and read the state when rendering, not in the handler, so nothing is awaited before the call that opens something.
+- `getDeviceNotificationStatus()` answers `'subscribed'`, `'disabled'` (the user turned this device off) or `'not-subscribed'` (neither), for the signed-in account, from Internet Identity.
+- `'blocked'`: the switch shows off and disabled; point to the browser's site settings.
+- `subscribeToNotifications()` **replaces any push subscription** the service worker holds: remove the app's own push code first.
+- Sign-in, consent, sign-out and `pushsubscriptionchange` keep the subscription current. The page calls nothing else.
+- A device turned off stays off, also after the app is uninstalled. If the user later signs in on that browser (the site after uninstalling on desktop or Android, or Safari after turning it off in the iPhone Home Screen app), Internet Identity's allow screen asks again. Nothing for the app to do.
 
 | Error | Means | Remedy |
 |---|---|---|
@@ -460,10 +443,16 @@ Keep the labels to these words: users want a switch, not where delivery happens.
 
 ## Moving from your own push notifications
 
+Move each user when they come back, so nobody goes without notifications in between:
+
 1. Frontend: remove the app's `pushManager.subscribe` call and the upload of subscriptions.
 2. Service worker: replace the `push` handler's payload parsing with `fetchNotificationPayload`.
-3. Backend: replace each web push send with the library's `send` to the user's principal, and delete the stored subscriptions and VAPID keys.
-4. Users consent through Internet Identity (piece 1). A browser permission given to the old system is not consent.
+3. Users consent through Internet Identity (piece 1). A browser permission given to the old system is not consent.
+4. Backend: send through the library's `send` to the user's principal, and keep the old web push send only for users who still have a stored subscription.
+5. Once the page has consent and has subscribed, it tells the canister to delete that user's stored subscription. `subscribeToNotifications()` replaces the service worker's push subscription, so that browser's old one stops working then anyway.
+6. Delete the VAPID keys and the old send once no stored subscription remains.
+
+Cutting over at once also works, but then existing subscribers get nothing until they reopen the app and consent.
 
 ## Upgrades
 
@@ -477,7 +466,7 @@ Keep the labels to these words: users want a switch, not where delivery happens.
 - Return what the app derives from `metrics()` in any method that exposes it, rather than the `Metrics` record with its `recent_errors`.
 - Handle the new `Misconfigured` variant (`NotListedFrontend` / `#notListedFrontend`) in any match that names every one.
 
-The upgrade starts the outbox and the metrics empty: notifications still queued are dropped, nothing is migrated, and nothing traps.
+Upgrading from Rust 0.1 or Motoko 0.3 starts the outbox and the metrics empty: notifications still queued are dropped, nothing is migrated, and nothing traps. Later upgrades keep both.
 
 **Motoko: nothing to do on later upgrades.** The state lives in the stable field the app declared; there is no post-upgrade call to make and no ids to pass back in.
 

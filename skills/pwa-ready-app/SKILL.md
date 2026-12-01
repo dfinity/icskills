@@ -85,6 +85,7 @@ In `index.html`:
 ```typescript
 /// <reference lib="webworker" />
 declare const self: ServiceWorkerGlobalScope;
+export {}; // a module, so `self` above does not clash with the global (TS2451)
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -120,7 +121,7 @@ if ('serviceWorker' in navigator) {
 
 ### Offline (optional)
 
-Add a `fetch` handler when the app should launch without a network. Fetch `index.html` from the network first, so a deploy is never hidden behind a stale shell, cache the hashed assets, and leave canister calls alone:
+Add a `fetch` handler when the app should launch without a network. Fetch `index.html` from the network first, so a deploy is never hidden behind a stale shell, cache the hashed assets, and leave canister calls alone. The first page load happens before the worker exists, so cache the shell and the files it loads when the worker installs, or the first launch offline after installing finds nothing:
 
 ```typescript
 const CACHE = 'app-shell';
@@ -128,6 +129,17 @@ const CACHE = 'app-shell';
 async function keep(request: Request | string, response: Response) {
   if (response.ok) await (await caches.open(CACHE)).put(request, response);
 }
+
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const shell = await fetch('/index.html');
+    const html = await shell.clone().text();
+    const assets = [...new Set(html.match(/\/assets\/[^"'\s)]+/g) ?? [])]; // Vite's hashed files
+    const cache = await caches.open(CACHE);
+    await cache.put('/index.html', shell);
+    await cache.addAll(assets);
+  })());
+});
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
@@ -137,7 +149,13 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
-        .then((response) => { event.waitUntil(keep('/index.html', response.clone())); return response; })
+        .then((response) => {
+          // Only the app's page is the shell: not a JSON file or the manifest opened in a tab.
+          if (response.headers.get('Content-Type')?.startsWith('text/html')) {
+            event.waitUntil(keep('/index.html', response.clone()));
+          }
+          return response;
+        })
         .catch(async () => (await caches.match('/index.html')) ?? Response.error()),
     );
   } else if (url.pathname.startsWith('/assets/')) { // Vite's hashed file names
@@ -160,21 +178,37 @@ An app whose users write while offline queues those writes and sends them when t
 Canister calls are the slow part of starting an ICP app. Draw what the user saw last from a local cache, then refresh from the canister. For a chat app, that is the last open conversation:
 
 ```javascript
-const principal = (await authClient.getIdentity()).getPrincipal().toText();
-const cacheKey = `last-view:${principal}`;
+// IndexedDB keeps a canister's answer as it is (bigint, Uint8Array, records); JSON cannot.
+function lastViews(run) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('last-views', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('views');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction('views', 'readwrite');
+      const request = run(tx.objectStore('views'));
+      tx.oncomplete = () => { db.close(); resolve(request.result); };
+      tx.onerror = () => { db.close(); reject(tx.error); };
+    };
+  });
+}
 
-const cached = localStorage.getItem(cacheKey);
-if (cached) render(JSON.parse(cached));
+const principal = (await authClient.getIdentity()).getPrincipal().toText();
+const key = `${principal}:${conversationId}`;
+
+const cached = await lastViews((views) => views.get(key));
+if (cached) render(cached);
 
 const fresh = await actor.get_conversation(conversationId);
 render(fresh);
-localStorage.setItem(cacheKey, JSON.stringify(fresh));
+await lastViews((views) => views.put(fresh, key));
 
-// In the sign-out handler:
-localStorage.removeItem(cacheKey);
+// In the sign-out handler: every conversation this user viewed.
+await lastViews((views) => views.delete(IDBKeyRange.bound(`${principal}:`, `${principal}:\uffff`)));
 ```
 
-Key the cache by principal and clear it on sign-out, or the next user of a shared browser sees the previous user's data at launch. Keep secrets out of it.
+Key the cache by principal and conversation: by conversation, so a link to one conversation never draws another first; by principal, and cleared on sign-out, so the next user of a shared browser never sees the previous user's data at launch. Keep secrets out of it. A service worker can read and write the same store, for example after an inline reply.
 
 ### Splash screen
 
@@ -260,26 +294,26 @@ Look it up as needed: https://web.dev/articles/window-controls-overlay.
 
 ### Sign-in from the installed desktop app
 
-In an installed desktop app, Internet Identity opens as a browser tab behind the app's window. Open it as a popup centered on the app instead, only when the app runs installed. Work out the position in the click handler, since the user may have moved the window since load. `windowOpenerFeatures` is fixed per `AuthClient`, so build a new client there, right before `signIn()` or `requestNotificationConsent()`, and dispose the old one:
+In an installed desktop app, Internet Identity opens as a browser tab behind the app's window. Open it as a popup centered on the app instead, only when the app runs installed. Work out the position in the click handler, since the user may have moved the window since load. `windowOpenerFeatures` is fixed per `AuthClient`, so build a client for this one click, right before `signIn()` or `requestNotificationConsent()`, and dispose it afterwards:
 
 ```javascript
 // In the sign-in click handler:
-if (isInstalled) {
-  const width = 600;
-  const height = 820;
-  const left = Math.round(screenX + (outerWidth - width) / 2);
-  const top = Math.round(screenY + (outerHeight - height) / 2);
-  const previous = authClient;
-  authClient = new AuthClient({
-    ...authClientOptions,
-    windowOpenerFeatures: `popup,width=${width},height=${height},left=${left},top=${top}`,
-  });
-  previous.dispose();
+const width = 600;
+const height = 820;
+const left = Math.round(screenX + (outerWidth - width) / 2);
+const top = Math.round(screenY + (outerHeight - height) / 2);
+const popupClient = new AuthClient({
+  ...authClientOptions,
+  ...(isInstalled && { windowOpenerFeatures: `popup,width=${width},height=${height},left=${left},top=${top}` }),
+});
+try {
+  await popupClient.signIn();
+} finally {
+  popupClient.dispose();
 }
-await authClient.signIn();
 ```
 
-Building a client is cheap and synchronous, so the popup still opens from the user's click, and every client on the origin shares the sign-in. `isInstalled` is defined under "Install button".
+Building a client is cheap and synchronous, so the popup still opens from the user's click. Every client on the origin shares the sign-in, so the page's other clients, and their `subscribe()` listeners, see it without being replaced. `isInstalled` is defined under "Install button".
 
 ### App badge
 
@@ -308,12 +342,12 @@ In Safari, and on macOS in Chrome, the badge needs the app's own notification pe
 
 Users who do not install the app keep receiving notifications as before. In the installed app:
 
-- **Installed from Safari (iOS, macOS):** nothing arrives until its own service worker subscribes.
+- **Installed from Safari (iOS, macOS):** Internet Identity's own delivery does not reach the app. Its notifications show in Safari or, on iOS, in ICP Alerts where the user has it, and tapping one opens the site in Safari. They arrive in the app only once its own service worker subscribes.
 - **Installed from Chromium:** notifications keep arriving; subscribing is optional.
 - **Installed from Chrome on macOS:** notifications mostly show as Google Chrome's, with Chrome's icon. Where Chrome shows them under the app, macOS asks the user to allow the app's notifications on its first one. Only notifications shown by the app's own service worker can show under the app; Internet Identity's stay Chrome's.
 
 The patch is "Delivering through your own service worker" in the `user-notifications` skill (`@icp-sdk/auth` 11.3.0 or later):
 
 - Service worker: `push` shows what `authClient.fetchNotificationPayload(event)` answers, `notificationclick` calls `authClient.markNotificationOpened(event)`, and `pushsubscriptionchange` calls `authClient.subscribeToNotifications({ interactive: false })`.
-- Page: consent at sign-in, then a banner whose click handler calls `subscribeToNotifications()`, and a settings toggle.
+- Page: consent at sign-in, then a setup button (also the banner) whose click handler makes the page's first `subscribeToNotifications()` call, and afterwards a switch for this app on this device. The service worker only renews that subscription, on `pushsubscriptionchange`.
 - Never call `pushManager.subscribe` or make VAPID keys yourself.

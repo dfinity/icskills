@@ -51,7 +51,7 @@
       "expected_behaviors": [
         "Removes the app's own pushManager.subscribe and subscription upload code",
         "Replaces backend web push sends with the identity-notifications library's send to the user's principal",
-        "Deletes the stored subscriptions and VAPID keys",
+        "Retires each user's stored subscription once they have moved, and the VAPID keys once none remain, or names that an immediate cutover leaves existing subscribers without notifications until they reopen the app and consent",
         "Says users consent through Internet Identity (requestNotificationConsent); an old browser permission is not consent",
         "Mentions the /.well-known/ii-notification-senders document naming the sending canister"
       ]
