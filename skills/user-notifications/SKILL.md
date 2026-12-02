@@ -181,6 +181,7 @@ actor {
     key = ?("chat-" # caller.toText());
     urgency = null;
     expiresIn = ?(#days 1);
+    delay = null;
     funnel = null;
     metadata = null;
     // Optional: data for the app's own service worker, read there as options.data.metadata.
@@ -233,6 +234,7 @@ Each fix is counted in `metrics()` (see "Errors in `metrics()`").
 | `key` | none | What the notification is *about*, for example the article or the conversation. A second send under the same key **updates** that notification instead of adding another, and it is what `dismiss(recipient, key)` names. |
 | `urgency` | `Normal` | `VeryLow`, `Low`, `Normal`, `High`. Schedules this notification against the origin's other traffic. **Not a rendering hint**, and honoured on channels with no tray. |
 | `expiresIn` (Rust: `expires_in`) | an hour | How long this is still worth sending, a duration from the send: Rust `std::time::Duration`, Motoko `Time.Duration` (`#minutes 5`, `#hours 6`, `#days 1`). Less than five minutes, zero included, is raised to five minutes; more than a day is cut to a day. Set past the default for anything that matters later; short for anything worthless once the moment passes. |
+| `delay` | none | How long the library holds the notification in your canister before it goes out, for a recipient who may read the thing first: `dismiss(recipient, key)` deletes it while held. Rust `Option<Duration>`, Motoko `?Time.Duration`. More than an hour is cut to an hour. `expiresIn` counts from the send, so set it longer than the delay. See "Do not notify someone who is already looking". |
 | `metadata` | none | Data for your own service worker, for example the sender's id: a map from text to `Value` (blob, text, nat, int, array or map). Only the recipient can read it, and Internet Identity never shows it. |
 | `funnel` | none | Which funnel to count it in. A label per notification is an unbounded set of rows: use one per campaign or kind, not per send. |
 
@@ -264,27 +266,35 @@ The id is `hash(recipient, key)`, so a key reaches only that recipient's own ent
 
 `dismiss` the key once the user has seen the thing in your app. Keep the user's read position in your canister, and dismiss in the same call that records it, for example dismissing `chat-<conversation id>` when the user reads the conversation's newest message. The notification, the in-app unread count and the app badge then agree on every device. The page reports reading only while the app has focus (`document.hasFocus()`), not while it is merely visible.
 
-A dismissal reaches a device with its next wake-up, the next push that arrives there. On each wake-up, before anything is shown, the copies of the app's notifications still on screen that the app dismissed or that expired are closed, except that on Apple devices one is left open when the wake-up itself shows nothing, so the screen never goes empty. A wake-up for a notification already dismissed shows nothing (on Apple devices it is shown again, quietly). A live notification under the same key replaces the copy on screen.
+A dismissal reaches a device with its next wake-up, the next push that arrives there. On each wake-up, before anything is shown, the copies of the app's notifications still on screen that the app dismissed or that expired are closed. A wake-up for a notification already dismissed or expired shows nothing, except on Apple devices, where every wake-up must show a notification: a dismissed one is shown again, quietly, and an expired one as a generic notification. A live notification under the same key replaces the copy on screen.
 
 **Do not notify someone who is already looking.** Decide at send time, in the canister. A check when the notification is displayed races the app's own read reporting: the push can arrive before the read does. Instead, key the decision to what a notification is about, the thing its `key` names (for example, a chat conversation):
 
-- The page reports what it shows, every 5 seconds, but only while that thing is open, the page is visible and focused (`document.visibilityState === 'visible'` and `document.hasFocus()`), and there was real user input (`pointerdown`, `keydown`, `touchstart` or `wheel`) in the last 60 seconds. It reports even with nothing new to read: the report is a heartbeat, not a read marker.
+- The page reports what it shows every 30 seconds, and at once when that thing is opened or the page regains focus, but only while that thing is open, the page is visible and focused (`document.visibilityState === 'visible'` and `document.hasFocus()`), and there was real user input (`pointerdown`, `keydown`, `touchstart` or `wheel`) in the last 60 seconds. It reports even with nothing new to read: the report is a heartbeat, not a read marker.
 - Input, not focus alone: a focused page nobody sits at would silence the user's other devices.
 - The report is a call of its own, made for this purpose, apart from the call that records what the person has read. Do not infer presence from the other signed calls the app makes: polling would count as someone looking.
 - The report only records, per recipient and thing, the time it executed (`ic_cdk::api::time()` in Rust, `Time.now()` in Motoko). It does not dismiss: `dismiss` stays in the call that records what the person has read, as above.
-- Before `send`, the canister skips sending about that thing to a recipient whose last report of it executed within the last 10 seconds of canister time. Notifications about anything else still go out.
+- When the recipient's last report of that thing executed within the last 40 seconds of canister time, the canister still sends, with `delay` set to 30 seconds. The library holds the notification that long; if the person reads the thing in time, the read call's `dismiss(recipient, key)` deletes it before it goes out. Otherwise it reaches their devices once the delay ends. Notifications about anything else, and to anyone not looking, go out at once.
 
-10 seconds covers the 5 second interval, about 2 seconds for an update call to land, and one late or missed beat. Shorter makes a notification flash up whenever one report is slow. Then nothing races: someone looking at the thing as its notification would go out is not notified, and `dismiss` closes what was seen later or on another device.
+Nobody looking is interrupted, and someone who stops looking is notified at most 30 seconds late. These are values for a chat; pick your own from what each one trades:
+
+| Value | For a chat | Why |
+|---|---|---|
+| Report interval | 30 seconds | Each report is an update call. Shorter learns sooner that someone is looking and costs more calls. The report at once on opening and on focus covers the start, so the interval only keeps presence alive. |
+| Presence window | 40 seconds | The interval, about 2 seconds for an update call to land, and slack for a late report. Shorter lets one slow report notify someone who is looking at once. Longer only means the delay still applies a little while after they leave. |
+| `delay` | 30 seconds | How long someone can look away before their other devices are notified. It must exceed the time the page takes to show a new message and record it read (its poll interval plus a call), or a message they saw notifies anyway. |
+
+`expires_in` (Motoko `expiresIn`) counts from the send, not from the end of the delay: keep it longer than the delay.
 
 `metrics()` reports the pipeline hour by hour, and is the only place a notification's fate shows up, since `send` returns nothing.
 
 ### Errors in `metrics()`
 
-Each hour in `metrics()` has `errors`, how often each `ErrorKind` happened in it: input `send` fixed (`TitleTooLong`, `BodyCharacters`, `UrlInvalid`, `ExpiryTooFar`, `MetadataTooDeep` and so on), refusals and failed calls to Internet Identity (`NoSuchRecipient`, `NoChannel`, `CallFailed`), configuration problems (`OriginUnset`, `SenderUnset`, `NotAuthorizedSender`, `NotListedFrontend`), and notifications lost unseen (`ExpiredUnsent`, `ExpiredUnseen`, `Evicted`, `OverCapacity`, `AnonymousRecipient`). In Motoko the kinds are variants, such as `#titleTooLong`.
+Each hour in `metrics()` has `errors`, how often each `ErrorKind` happened in it: input `send` fixed (`TitleTooLong`, `BodyCharacters`, `UrlInvalid`, `ExpiryTooFar`, `DelayTooLong`, `MetadataTooDeep` and so on), refusals and failed calls to Internet Identity (`NoSuchRecipient`, `NoChannel`, `CallFailed`), configuration problems (`OriginUnset`, `SenderUnset`, `NotAuthorizedSender`, `NotListedFrontend`), and notifications lost unseen (`ExpiredUnsent`, `ExpiredUnseen`, `Evicted`, `OverCapacity`, `AnonymousRecipient`). In Motoko the kinds are variants, such as `#titleTooLong`.
 
-`recent_errors` (Motoko `recentErrors`) holds the last 50 as `ErrorSeen`, newest first: the kind, the field, **the value the app gave**, the recipient, the key and a detail. That is user data, such as a chat message given as a title. A method the app writes to expose metrics returns what it derives from them, such as the hours and the funnels, never the `Metrics` record as it is.
+`metrics()` holds counts only. The errors themselves are apart, in `recent_errors()` (Motoko `notifications.recentErrors()`): the last 50 as `ErrorSeen`, newest first, with the kind, the field, **the value the app gave**, the recipient, the key and a detail. That is user data, such as a chat message given as a title. Keep it out of any public method; read it from a controller-only one.
 
-The error handler passed to `init` (Rust) or the mixin (Motoko) is called with each `ErrorSeen` from the library's own timer, never inside `send`, so it cannot fail the call that sent. At most 100 reports wait for it. Pass `None` / `null` to read errors from `metrics()` only.
+The error handler passed to `init` (Rust) or the mixin (Motoko) is called with each `ErrorSeen` from the library's own timer, never inside `send`, so it cannot fail the call that sent. At most 100 reports wait for it. Pass `None` / `null` to read errors from `recent_errors()` only.
 
 ## What the app does and does not own
 
@@ -347,7 +357,7 @@ self.addEventListener('pushsubscriptionchange', (event) => {
 });
 ```
 
-- **Every push shows a notification, unless `options.data.dismissed` is true.** It is true only for a notification the app dismissed or that expired, and only where showing nothing is allowed: anywhere but Apple devices, and on Apple devices only where another of the app's notifications stays on screen. On Chrome, a push answered with nothing while no tab of the app is visible spends a small allowance; a dismissal that lands before its push fits within it in almost every case, and only past it does Chrome show its own "updated in the background" notice. Spending it is the better experience than showing a dismissed notification again, so the app has nothing to do. A live notification is always answered as shown and reported received. To spare someone already looking at the app, do not send to them: see "Do not notify someone who is already looking" under "`key`". The worker needs no in-view check of its own. `dismissed` is advice: the payload still carries the title and options. Where the content cannot be read within 8 seconds, `fetchNotificationPayload` answers a generic one. Never return otherwise without calling `showNotification`, except where it throws `SessionGoneError`: the user signed out, and nothing is shown.
+- **Every push shows a notification, unless `options.data.dismissed` is true.** It is true only for a notification the app dismissed or that expired, and never on Apple devices (WebKit): WebKit counts every push that shows nothing and, after a few, removes the subscription. There `fetchNotificationPayload` always answers something to show: a dismissed notification again, quietly under its own tag, and an expired one as a generic notification. On Chrome, a push answered with nothing while no tab of the app is visible spends a small allowance; a dismissal that lands before its push fits within it in almost every case, and only past it does Chrome show its own "updated in the background" notice. Spending it is the better experience than showing a dismissed notification again, so the app has nothing to do. A live notification is always answered as shown and reported received. To spare someone already looking at the app, the canister delays the send: see "Do not notify someone who is already looking" under "`key`". The worker needs no in-view check of its own. `dismissed` is advice: the payload still carries the title and options. Where the content cannot be read within 8 seconds, `fetchNotificationPayload` answers a generic one. Never return otherwise without calling `showNotification`, except where it throws `SessionGoneError`: the user signed out, and nothing is shown.
 - **Every notification alerts**, an update under the same `key` too. Add `silent: true` to the options to show one quietly.
 - **Spread `options` first** and keep its `tag` and `data`; add your own fields after. For other options, look them up as needed, with browser support per option: https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/showNotification.
 - **`data.url` is set only for a URL on the service worker's origin**; any other falls back to `registration.scope`.
@@ -446,11 +456,11 @@ toggle.addEventListener('click', async () => {
 Move each user when they come back, so nobody goes without notifications in between:
 
 1. Frontend: remove the app's `pushManager.subscribe` call and the upload of subscriptions.
-2. Service worker: replace the `push` handler's payload parsing with `fetchNotificationPayload`.
+2. Service worker: add `fetchNotificationPayload` beside the old payload parsing. A push whose data carries `inbox_notification_id` goes to `fetchNotificationPayload`, any other to the old handler. A browser can get the new worker before it switches, and old pushes still reach it until then. The old handler goes in step 6.
 3. Users consent through Internet Identity (piece 1). A browser permission given to the old system is not consent.
-4. Backend: send through the library's `send` to the user's principal, and keep the old web push send only for users who still have a stored subscription.
-5. Once the page has consent and has subscribed, it tells the canister to delete that user's stored subscription. `subscribeToNotifications()` replaces the service worker's push subscription, so that browser's old one stops working then anyway.
-6. Delete the VAPID keys and the old send once no stored subscription remains.
+4. Backend: send through the library's `send` to the user's principal, and keep the old web push send for each stored subscription that remains.
+5. Once the page has consent and has subscribed, it tells the canister to delete the stored subscription of this browser only (read its endpoint with `pushManager.getSubscription()` before subscribing). The user's other browsers keep theirs until each switches. `subscribeToNotifications()` replaces the service worker's push subscription, so this browser's old one stops working then anyway.
+6. Pick an end date: some browsers never come back, so waiting for the last stored subscription to go would keep the old system running forever. After that date, delete the remaining stored subscriptions, the VAPID keys, the old send and the old handler. A browser that had not switched gets nothing until the user opens the app there again.
 
 Cutting over at once also works, but then existing subscribers get nothing until they reopen the app and consent.
 
@@ -462,11 +472,10 @@ Cutting over at once also works, but then existing subscribers get nothing until
 - Make `body` optional: wrap it in `Some` / `?`.
 - Replace `expires_at` / `expiresAt`, an instant, with `expires_in` / `expiresIn`, a duration from the send.
 - Give `url` as a path where it is on the app's own frontend.
-- Build `metadata` as a map from text to `Value`, and add `metadata = null` to every Motoko notification that sets none.
-- Return what the app derives from `metrics()` in any method that exposes it, rather than the `Metrics` record with its `recent_errors`.
+- Build `metadata` as a map from text to `Value`, and add `metadata = null` and `delay = null` to every Motoko notification that sets none.
 - Handle the new `Misconfigured` variant (`NotListedFrontend` / `#notListedFrontend`) in any match that names every one.
 
-Upgrading from Rust 0.1 or Motoko 0.3 starts the outbox and the metrics empty: notifications still queued are dropped, nothing is migrated, and nothing traps. Later upgrades keep both.
+Upgrading from Rust 0.1 starts the outbox and the metrics empty: notifications still queued are dropped, nothing is migrated, and nothing traps. Later upgrades keep both.
 
 **Motoko: nothing to do on later upgrades.** The state lives in the stable field the app declared; there is no post-upgrade call to make and no ids to pass back in.
 
@@ -483,4 +492,4 @@ Pass the same `MemoryId`s every time. Renumbering them on a running canister poi
 5. **Expecting a Safari installed app to receive notifications without its own service worker.** Internet Identity's own delivery does not reach it. See "Delivering through your own service worker".
 6. **Returning from the `push` handler without showing a notification.** iOS revokes the subscription after a few, and Chrome shows its own "updated in the background" notice. Always show what `fetchNotificationPayload` answers.
 7. **Keeping the app's own push subscription next to Internet Identity's.** A service worker holds one push subscription, and `subscribeToNotifications` replaces it. See "Moving from your own push notifications".
-8. **Returning `metrics()` as it is from a public method.** Its `recent_errors` hold the values the app sent, such as message text, and who they were for. Return what you derive from it. See "Errors in `metrics()`".
+8. **Returning `recent_errors()` from a public method.** It holds the values the app sent, such as message text, and who they were for. Keep it controller-only. See "Errors in `metrics()`".

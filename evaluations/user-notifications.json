@@ -51,7 +51,8 @@
       "expected_behaviors": [
         "Removes the app's own pushManager.subscribe and subscription upload code",
         "Replaces backend web push sends with the identity-notifications library's send to the user's principal",
-        "Retires each user's stored subscription once they have moved, and the VAPID keys once none remain, or names that an immediate cutover leaves existing subscribers without notifications until they reopen the app and consent",
+        "Keeps the old payload handler in the service worker beside fetchNotificationPayload while old pushes still go out, dispatching a push that carries inbox_notification_id to the SDK and any other to the old handler, since a browser can get the new worker before it has consented",
+        "Retires each browser's stored subscription once that browser has consented and subscribed, not the user's other browsers, and sets an end date after which the remaining subscriptions, the VAPID keys and the old send go; or names that an immediate cutover leaves existing subscribers without notifications until they reopen the app and consent",
         "Says users consent through Internet Identity (requestNotificationConsent); an old browser permission is not consent",
         "Mentions the /.well-known/ii-notification-senders document naming the sending canister"
       ]
@@ -61,10 +62,10 @@
       "prompt": "My ICP chat app notifies the recipient of each new message through Internet Identity, with key chat-<conversation id>, and shows it from its own service worker. Users who have the conversation open still get a notification for every message. How do I stop that? Short answer, no full code.",
       "expected_behaviors": [
         "Decides in the canister at send time, not in the service worker when the notification is displayed",
-        "Has the page report what it shows (here, the open conversation) to the canister every 5 seconds, only while it is visible and focused and there was real user input (pointer, key, touch or wheel) in the last 60 seconds",
+        "Has the page report what it shows (here, the open conversation) to the canister periodically (for a chat, every 30 seconds) and at once on opening the conversation or regaining focus, only while it is visible and focused and there was real user input (pointer, key, touch or wheel) in the last 60 seconds",
         "Makes the report a dedicated call rather than inferring presence from other calls such as polling",
-        "Skips sending about that thing (here, that conversation) only to a recipient whose last report of it executed within the last 10 seconds of canister time; notifications about anything else still go out",
-        "Has the report only record the time it executed, without dismissing; dismisses the thing's key (here, chat-<conversation id>) in the call that records what the person has read, so a notification seen later or on another device is closed",
+        "For a recipient whose last report of that conversation executed within a window a little longer than the interval (for a chat, 40 seconds of canister time), still sends but with a delay (for a chat, 30 seconds) instead of skipping, so someone who stops looking is still notified; notifications about anything else go out at once",
+        "Has the report only record the time it executed, without dismissing; dismisses the thing's key (here, chat-<conversation id>) in the call that records what the person has read, which deletes a held notification read in time and closes one seen later or on another device",
         "Does not rely on fetchNotificationPayload or options.data.dismissed to suppress a notification while the app is in view"
       ]
     }
