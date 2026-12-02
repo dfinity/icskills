@@ -319,7 +319,7 @@
         "Corrects the user: neither is a reason to leave icp_deploy",
         "Says icp_deploy chunks a wasm over 2 MiB automatically",
         "Says icp_deploy runs the project's sync step from the bundle, so a static-site/asset canister frontend deploys in the same call",
-        "Attributes both limits to the hand-driven engine-operator `proxy` route instead — it cannot call into the canister it installed, and its size ceiling is on the textual Candid argument rather than the wasm",
+        "Attributes both limits to the hand-driven engine-operator `proxy` route instead: it cannot call into the canister it installed, and its per-call size ceiling is far smaller than the wasm itself (about 300 KB of wasm, because the module travels as a textual Candid blob subject to a 1 MiB argument limit)",
         "Still reminds the user to pass the engine's subnet id as `subnet`"
       ]
     },
