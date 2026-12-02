@@ -116,7 +116,7 @@ Serve from the **primary origin**, the same origin as `/.well-known/ii-app-metad
 
 Library: `identity-notifications`, same `send` in both languages, different wiring. Rust is on crates.io, Motoko on Mops (requires moc 2.0.0 or later).
 
-**Rust** needs `endpoints!()` plus four stable `MemoryId`s handed to `init` (see "Upgrades"). **Motoko** needs no memory ids: the mixin brings the endpoints, and the app declares the library's state as a stable field and passes it to the mixin. Do not tell a Motoko user to pass memory ids; there are none.
+**Rust** needs `endpoints!()` plus five stable `MemoryId`s handed to `init` (see "Upgrades"). **Motoko** needs no memory ids: the mixin brings the endpoints, and the app declares the library's state as a stable field and passes it to the mixin. Do not tell a Motoko user to pass memory ids; there are none.
 
 ```toml
 identity-notifications = "0.2"
@@ -139,6 +139,7 @@ fn init_notifications() {
             content: MemoryId::new(11),
             metrics: MemoryId::new(12),
             state: MemoryId::new(13),
+            pauses: MemoryId::new(14),
         }, Some(on_notification_error)) // or None
     });
 }
@@ -287,6 +288,22 @@ Nobody looking is interrupted, and someone who stops looking is notified at most
 `expires_in` (Motoko `expiresIn`) counts from the send, not from the end of the delay: keep it longer than the delay.
 
 `metrics()` reports the pipeline hour by hour, and is the only place a notification's fate shows up, since `send` returns nothing.
+
+### Users who stop receiving notifications
+
+When Internet Identity can't deliver to a user because they have no device set up for your app (`NoChannel`, `NoSuchRecipient`), the library pauses that user's notifications for a while, so you don't keep paying for deliveries that can't land. The pause starts at 10 minutes and grows to at most a day for someone who has been unreachable for about a month. It ends early the moment a notification to them is accepted. While a user is paused, notifications you send them are not sent and are counted as `paused` in `metrics()`, and in no other counter.
+
+When you know a user is back, for example in the endpoint your app calls after sign-in, call `resume` so they get the next notification instead of waiting out the pause:
+
+```rust
+notifications::resume(ic_cdk::api::msg_caller());
+```
+
+```motoko
+notifications.resume(caller);
+```
+
+Calling it is optional. Without it, a returning user gets notifications again once their pause ends, which is up to a day after a long absence.
 
 ### Errors in `metrics()`
 
@@ -468,7 +485,7 @@ Cutting over at once also works, but then existing subscribers get nothing until
 
 **Moving to Rust 0.2.0 or Motoko 0.4.0:** `Misconfigured` gains a variant and `Content` gains `dismissed`, so a canister that returns `metrics()` or `Content` from its own Candid method changes its interface in a breaking way, and `icp canister install` asks you to confirm. Code changes, in both languages:
 
-- Rust: pass a fourth `MemoryId`, one nothing else in the canister uses, as `Memories.state`, and a third argument to `init`, `None` or an error handler. Motoko: declare `notificationState` and pass it, with `null` or an error handler, to `include Notifications<system>(notificationState, null)`.
+- Rust: pass two more `MemoryId`s, ones nothing else in the canister uses, as `Memories.state` and `Memories.pauses`, and a third argument to `init`, `None` or an error handler. Motoko: declare `notificationState` and pass it, with `null` or an error handler, to `include Notifications<system>(notificationState, null)`.
 - Make `body` optional: wrap it in `Some` / `?`.
 - Replace `expires_at` / `expiresAt`, an instant, with `expires_in` / `expiresIn`, a duration from the send.
 - Give `url` as a path where it is on the app's own frontend.
