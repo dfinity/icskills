@@ -290,7 +290,7 @@ A header split into panes pads its first pane at the start and its last at the e
 - **Match the window controls.** They take the `theme-color`, so it must be the color of the pane behind them. When a wide layout puts a different pane there, such as a side rail, add `theme-color` meta tags with a width media query for that layout.
 - **Follow the controls' side.** Where the layout depends on whether the controls sit left or right, read `navigator.windowControlsOverlay.getTitlebarAreaRect()` and listen for its `geometrychange` event, which also fires when the user turns the overlay off.
 
-Look it up as needed: https://web.dev/articles/window-controls-overlay.
+Look it up as needed: https://developer.mozilla.org/en-US/docs/Web/API/Window_Controls_Overlay_API.
 
 ### Sign-in from the installed desktop app
 
