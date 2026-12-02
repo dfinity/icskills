@@ -475,7 +475,20 @@ Cutting over at once also works, but then existing subscribers get nothing until
 - Build `metadata` as a map from text to `Value`, and add `metadata = null` and `delay = null` to every Motoko notification that sets none.
 - Handle the new `Misconfigured` variant (`NotListedFrontend` / `#notListedFrontend`) in any match that names every one.
 
-Upgrading from Rust 0.1 starts the outbox and the metrics empty: notifications still queued are dropped, nothing is migrated, and nothing traps. Later upgrades keep both.
+Upgrading from Rust 0.1 or Motoko 0.3 starts the outbox and the metrics empty: notifications still queued are dropped, nothing is migrated. Later upgrades keep both.
+
+**Motoko 0.3 to 0.4, once:** 0.3 kept its state in stable fields of the app's actor, which the upgrade must drop explicitly, or `moc` refuses it (M0169). Add the library's migration to the actor for that one upgrade, and remove it after:
+
+```motoko
+(with migration = NotificationState.drop03)
+actor {
+  let notificationState = NotificationState.initState();
+  include Notifications<system>(notificationState, null);
+  // ...
+};
+```
+
+An actor that already has a migration function composes the two. 0.3 cannot be used in a project with an enhanced-migration chain (it does not compile there), so a 0.3 app has none.
 
 **Motoko: nothing to do on later upgrades.** The state lives in the stable field the app declared; there is no post-upgrade call to make and no ids to pass back in.
 
