@@ -477,7 +477,7 @@ Full reference: [icp-cli environment variables](https://cli.internetcomputer.org
 
 Two specialized skills cover `icp identity link web`. Load the right one for the task — both document the stdin "Press Enter" block, the browser sign-in step, and their flag-specific pitfalls:
 
-- `deploy-to-cloud-engine` — link the CLI to a cloud engine console with `--app <console-domain>`, then deploy to the engine's subnet. It also covers deploying to an engine without the CLI, through the ICP MCP connector, which is the route for a sandboxed chat where this link cannot complete
+- `deploy-to-cloud-engine` — link the CLI to a cloud engine console with `--app <console-domain>`, then deploy to the engine's subnet. It also covers the two routes that need no linked CLI identity at all. The first is the ICP MCP connector's **`icp_deploy`** tool, which deploys a whole bundle to a cloud engine in one ordinary call — `environment: "ic"` with the engine's subnet id as `subnet` — creating the canisters free on the engine's operator; **prefer it whenever the tool is in your tool list**, in a sandbox and in a local session alike, and keep the CLI for `icp project bundle`. The second, for a connector without that tool, installs each wasm through the engine-operator's `proxy`, which is the route for a sandboxed chat where this link cannot complete
 - `agent-web-identity` — obtain a delegation for an app-specific principal with `--app <domain>`, then make canister calls as the user
 
 ### Funding an identity for mainnet
