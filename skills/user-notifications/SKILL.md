@@ -232,7 +232,7 @@ Each fix is counted in `metrics()` (see "Errors in `metrics()`").
 | `url` | none | Where acting on it takes the user, for example the article, or the conversation. A path, such as `/chats/7`. An absolute `https://` url must be the sending origin or one of its alternative origins; II refuses anything else. |
 | `key` | none | What the notification is *about*, for example the article or the conversation. A second send under the same key **updates** that notification instead of adding another, and it is what `dismiss(recipient, key)` names. |
 | `urgency` | `Normal` | `VeryLow`, `Low`, `Normal`, `High`. Schedules this notification against the origin's other traffic. **Not a rendering hint**, and honoured on channels with no tray. |
-| `expiresIn` (Rust: `expires_in`) | an hour | How long this is still worth sending, a duration from the send: Rust `std::time::Duration`, Motoko `Time.Duration` (`#minutes 5`, `#hours 6`, `#days 1`). Zero is the default hour; more than a day is cut to a day. Set past the default for anything that matters later; short for anything worthless once the moment passes. |
+| `expiresIn` (Rust: `expires_in`) | an hour | How long this is still worth sending, a duration from the send: Rust `std::time::Duration`, Motoko `Time.Duration` (`#minutes 5`, `#hours 6`, `#days 1`). Less than five minutes, zero included, is raised to five minutes; more than a day is cut to a day. Set past the default for anything that matters later; short for anything worthless once the moment passes. |
 | `metadata` | none | Data for your own service worker, for example the sender's id: a map from text to `Value` (blob, text, nat, int, array or map). Only the recipient can read it, and Internet Identity never shows it. |
 | `funnel` | none | Which funnel to count it in. A label per notification is an unbounded set of rows: use one per campaign or kind, not per send. |
 
@@ -240,7 +240,7 @@ Each fix is counted in `metrics()` (see "Errors in `metrics()`").
 
 Different questions: `urgency` is where this sits against the origin's **other traffic**, `expiresIn` is whether it is still worth showing when it could be. Pick both together.
 
-**Unset is an hour**, so anything still worth delivering later needs an explicit value, up to a day: anything longer is cut to a day. It is not a tray lifetime: a delivered notification stays until the user clears it. `expiresIn` bounds how long the notification is still worth sending at all.
+**Unset is an hour**, so anything still worth delivering later needs an explicit value, from five minutes to a day: anything outside is moved to the nearer bound. It is not a tray lifetime: a delivered notification stays until the user clears it. `expiresIn` bounds how long the notification is still worth sending at all.
 
 | Sending | `urgency` | `expiresIn` | Why |
 |---|---|---|---|
