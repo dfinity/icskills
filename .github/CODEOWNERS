@@ -26,6 +26,8 @@
 /skills/icrc-ledger/             @dfinity/core-protocol @dfinity/sdk
 /skills/cycles-management/       @dfinity/core-protocol @dfinity/sdk
 /skills/user-sign-in/            @dfinity/identity @dfinity/sdk
+/skills/user-notifications/      @dfinity/identity @dfinity/sdk
+/skills/pwa-ready-app/           @dfinity/identity @dfinity/sdk
 /skills/sns-launch/              @dfinity/core-protocol @dfinity/sdk
 /skills/https-outcalls/          @dfinity/core-protocol @dfinity/sdk
 /skills/multi-canister/          @dfinity/core-protocol @dfinity/sdk
