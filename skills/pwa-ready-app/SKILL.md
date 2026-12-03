@@ -121,7 +121,7 @@ if ('serviceWorker' in navigator) {
 
 ### Offline (optional)
 
-Add a `fetch` handler when the app should launch without a network. Fetch `index.html` from the network first, so a deploy is never hidden behind a stale shell, cache the hashed assets, and leave canister calls alone. The first page load happens before the worker exists, so cache the shell and the files it loads when the worker installs, or the first launch offline after installing finds nothing:
+Add a `fetch` handler when the app should launch without a network. Fetch `index.html` from the network first, so a deploy is never hidden behind a stale shell, cache the hashed assets, and leave canister calls alone. The first page load happens before the worker exists, so cache the shell and the files it loads when the worker installs, or the first launch offline after installing finds nothing. This finds only the files `index.html` names: a route chunk loaded lazily is cached the first time it loads under the worker. To have every chunk offline from the first launch, build with `build.manifest: true`, write the files Vite's manifest lists into the worker at build time, and precache that list instead:
 
 ```typescript
 const CACHE = 'app-shell';
@@ -194,18 +194,24 @@ function lastViews(run) {
   });
 }
 
-const principal = (await authClient.getIdentity()).getPrincipal().toText();
-const key = `${principal}:${conversationId}`;
+async function openConversation(conversationId) {
+  const principal = (await authClient.getIdentity()).getPrincipal().toText();
+  const key = `${principal}:${conversationId}`;
 
-const cached = await lastViews((views) => views.get(key));
-if (cached) render(cached);
+  const cached = await lastViews((views) => views.get(key));
+  if (cached) render(cached);
 
-const fresh = await actor.get_conversation(conversationId);
-render(fresh);
-await lastViews((views) => views.put(fresh, key));
+  const fresh = await actor.get_conversation(conversationId);
+  render(fresh);
+  await lastViews((views) => views.put(fresh, key));
+}
 
-// In the sign-out handler: every conversation this user viewed.
-await lastViews((views) => views.delete(IDBKeyRange.bound(`${principal}:`, `${principal}:\uffff`)));
+async function signOut() {
+  const principal = (await authClient.getIdentity()).getPrincipal().toText();
+  // Every conversation this user viewed.
+  await lastViews((views) => views.delete(IDBKeyRange.bound(`${principal}:`, `${principal}:\uffff`)));
+  // ...then sign out as usual.
+}
 ```
 
 Key the cache by principal and conversation: by conversation, so a link to one conversation never draws another first; by principal, and cleared on sign-out, so the next user of a shared browser never sees the previous user's data at launch. Keep secrets out of it. A service worker can read and write the same store, for example after an inline reply.
@@ -243,11 +249,17 @@ Chrome and Edge let the app offer its own Install button:
 let installPrompt;
 window.addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault();
-  installPrompt = event; // now show your Install button
+  installPrompt = event;
+  installButton.hidden = false;
 });
 
-// In the Install button's click handler:
-await installPrompt.prompt();
+installButton.addEventListener('click', async () => {
+  // A prompt can be shown once: hide the button until the next beforeinstallprompt.
+  const prompt = installPrompt;
+  installPrompt = undefined;
+  installButton.hidden = true;
+  await prompt.prompt();
+});
 ```
 
 Chrome fires `beforeinstallprompt` only once it considers the app installable, so no button in a fresh or automated profile is expected.
@@ -320,8 +332,8 @@ Building a client is cheap and synchronous, so the popup still opens from the us
 Show unread counts on the installed app's icon, the counterpart of notifications for when the app is in view:
 
 ```javascript
-navigator.setAppBadge?.(unreadCount);
-navigator.clearAppBadge?.();
+if (unreadCount > 0) navigator.setAppBadge?.(unreadCount);
+else navigator.clearAppBadge?.();
 ```
 
 In Safari, and on macOS in Chrome, the badge needs the app's own notification permission: without it the call succeeds and no badge appears.
