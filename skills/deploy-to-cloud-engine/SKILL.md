@@ -1,6 +1,6 @@
 ---
 name: deploy-to-cloud-engine
-description: "Deploys a built Internet Computer project to a cloud engine (OpenCloud). With the ICP MCP connector's `icp_deploy` tool this is one call: `environment: \"ic\"` plus the engine's subnet id as `subnet` (see `deploy-with-mcp`). Omitting `subnet` silently bills canisters onto a public subnet. Without it: install each wasm through the engine-operator's `proxy`, or use the icp CLI (`icp identity link web`, defaults to https://opencloud.org, then `icp deploy --subnet`). Every route needs the subnet id, an enrolled principal, `setApp` or `__META_*` to name and icon a console app, version metadata (service:git:sha), the II derivation origin, and a proxy canister for Bitcoin/Ethereum signing, VetKeys or exchange rates. Use when shipping to a cloud engine, on mention of OpenCloud, an engine subnet id or icp_deploy, when sandbox sign-in never completes, or when funding a proxy or topping up a balance (failing proxied calls: cloud-engine-canisters). Do NOT use for a mainnet deploy with no engine (icp-cli) or canister logic."
+description: "Deploys a built Internet Computer project to a cloud engine (OpenCloud). With the ICP MCP connector's `icp_deploy` tool this is one call: the project's IC-network environment plus the engine's subnet id as `subnet` (see `deploy-with-mcp`). Omitting `subnet` silently bills canisters onto a public subnet. Without it: install each wasm through the engine-operator's `proxy` (wasm only), or the icp CLI (`icp identity link web`, then `icp deploy --subnet`). Every route needs the subnet id, an enrolled principal, `setApp` or `__META_*` to name and icon a console app, version metadata (service:git:sha), the II derivation origin, and a proxy canister for Bitcoin/Ethereum signing, VetKeys or exchange rates. Use when shipping to a cloud engine, on mention of OpenCloud, an engine subnet id or icp_deploy, when sandbox sign-in never completes, or when funding a proxy or topping up a balance (failing proxied calls: cloud-engine-canisters). Do NOT use for a mainnet deploy with no engine (icp-cli) or canister logic."
 license: Apache-2.0
 compatibility: "icp_deploy route: the ICP MCP connector with Actions & questions access and an `icp_deploy` tool, plus icp-cli >= 0.3.0 where the bundle is built. Engine-operator `proxy` route: the same connector, on an engine whose engine-operator has `proxy`. CLI route: icp-cli >= 0.3.0 (verified against 0.3.0, 1.0.2, 1.3.0; delegation handoff needs 1.0.x; the `proxy` template needs `icp new --subfolder`) and a browser for the Internet Identity sign-in. All: a cloud engine console account"
 metadata:
@@ -12,9 +12,9 @@ metadata:
 
 # Deploy to Cloud Engine
 
-> **If you have the ICP MCP `icp_deploy` tool, deploy with it, following the connector's `deploy-with-mcp` guide (`skill://deploy-with-mcp`) rather than this skill.** One call deploys a whole bundle to a cloud engine: `environment: "ic"` plus **the engine's subnet id as `subnet`**. `icp_deploy` detects a `CloudEngine` subnet, resolves its engine-operator through the engine registry, and creates the canisters **on the operator** — free, 0 cycles, no canister bought from the cycles ledger. Everything after the create (settings, environment variables, the Candid compatibility check, the install with chunking, the asset sync) runs exactly as it does for a mainnet deploy. No `proxy` calls, no CLI on the deploy side, no identity linking, and an asset canister ships like any other.
+> **If you have the ICP MCP `icp_deploy` tool, deploy with it, following the connector's `deploy-with-mcp` guide (`skill://deploy-with-mcp`) rather than this skill.** One call deploys a whole bundle to a cloud engine: the project's **IC-network environment** as `environment` — `ic` unless the manifest names another, such as `production` — plus **the engine's subnet id as `subnet`**. `icp_deploy` detects a `CloudEngine` subnet, resolves its engine-operator through the engine registry, and creates the canisters **on the operator** — free, 0 cycles, no canister bought from the cycles ledger. Everything after the create (settings, environment variables, the Candid compatibility check, the install with chunking, the asset sync) runs exactly as it does for a mainnet deploy. No `proxy` calls, no CLI on the deploy side, no identity linking, and an asset canister ships like any other.
 >
-> **Which bundle argument `icp_deploy` advertises tells you whether an upload is involved.** `bundle_path` means the server reads the bundle off the filesystem and nothing is uploaded. `bundle_upload` means the archive must be `PUT` from the environment that built it — so if that environment has no outbound HTTPS, the bundle cannot reach the server, and the deploy goes through the Engine Operator's `proxy` instead (the route below; the operator's own API doc has the current steps). The rest of this skill is the `icp` CLI path, for when neither applies.
+> **Which bundle argument `icp_deploy` advertises tells you whether an upload is involved.** `bundle_path` means the server reads the bundle off the filesystem and nothing is uploaded. `bundle_upload` means the archive must be `PUT` from the environment that built it — so if that environment has no outbound HTTPS, the bundle cannot reach the server, and the deploy goes through the Engine Operator's `proxy` instead (the route below; the operator's own API doc has the current steps) — but that route installs wasm modules and nothing else, so a project with an asset canister has to be bundled and uploaded from a machine that does have HTTPS, or deployed with the CLI. The rest of this skill is the `icp` CLI path, for when neither applies.
 >
 > **Read this skill either way.** `deploy-with-mcp` covers calling the tool; what is engine-specific is here: the subnet id, enrolling the principal that deploys, and everything after the deploy — the console app record, the Internet Identity derivation origin, which balance pays for what, and the chain-key proxy canister.
 
@@ -32,14 +32,14 @@ There are three ways onto an engine. Pick one **before you write any code**: the
 
 | Route | Use it when | What it ships |
 |---|---|---|
-| **`icp_deploy`** (ICP MCP) | The tool is in your tool list, and either it takes `bundle_path` or the environment that builds the bundle has outbound HTTPS | A whole project bundle in one call: every canister, settings, environment variables, the Candid check, the install, the asset sync |
+| **`icp_deploy`** (ICP MCP) | The tool is in your tool list, the project bundles (no `script` sync step), and either it takes `bundle_path` or the environment that builds the bundle has outbound HTTPS | A whole project bundle in one call: every canister, settings, environment variables, the Candid check, the install, the asset sync |
 | **Engine-operator `proxy`** (ICP MCP) | In a sandbox, when the connector has no `icp_deploy`, or `icp_deploy` takes `bundle_upload` and the build environment cannot `PUT` the archive | One wasm module per canister, hand-driven. The connector cannot call into the canister it installed, so no asset upload |
 | **icp CLI** | No ICP MCP tools at all, or a local session whose connector has no `icp_deploy` | Everything the CLI does, including asset canisters |
 
 Decide like this:
 
 1. **`icp_deploy` is in your tool list** → **use it**, following `deploy-with-mcp`, with the engine's subnet id as `subnet` (see "The `icp_deploy` Route" below for what is engine-specific). Do not link a CLI identity, do not hand-drive the operator's `proxy`, and do not ask the user to move to a local session. This holds in a sandbox and in a local session alike.
-   - One exception: `icp_deploy` advertises `bundle_upload` and the environment that builds the bundle has no outbound HTTPS, so the archive cannot be uploaded. Fall back to the engine-operator `proxy` route.
+   - Two exceptions. `icp_deploy` advertises `bundle_upload` and the environment that builds the bundle has no outbound HTTPS, so the archive cannot be uploaded: fall back to the engine-operator `proxy` route, or, if the project has an asset canister that `proxy` cannot ship, bundle on a networked machine. And the project must bundle at all: `icp project bundle` refuses a canister with a `script` sync step (`canister 'X' has a script sync step, which is not supported in bundles`) — only `plugin` sync steps survive a bundle — so such a project goes the CLI route, or converts the step to a plugin.
 2. **The connector's canister tools are there but `icp_deploy` is not** (`open_app`, `get_app_principal`, `canister_update_call`, …):
    - **In a sandbox** — a web or mobile chat (ChatGPT, Claude on the web or a phone), or a cloud coding session → **the engine-operator `proxy` route.** Do not ask the user to move to a local session, and do not attempt `icp identity link web` or the delegation handoff there.
    - **In a local session** (a coding agent on the user's own computer: Claude Code, Codex CLI, Cursor, or the local environment of the Claude desktop app) → **the CLI route** (Steps 1 to 4). The link flow works there, and the CLI ships what this connector route cannot — an asset canister's files.
@@ -79,17 +79,19 @@ Record them so you do not re-ask within the session.
 
 ## The `icp_deploy` Route (ICP MCP)
 
+`environment` names an environment in the project's manifest, not a network: pass the one that targets the IC network — `ic` in a default project, but a manifest is free to call it `production` or `staging`. Pass the wrong name and the deploy reads and writes a different mapping file, which on a first deploy means a second set of canisters.
+
 The deploy procedure itself — bundling the project with `icp project bundle`, calling the tool, and writing the `canister_ids` it returns back into `.icp/data/mappings/<environment>.ids.json` — is the connector's **`deploy-with-mcp`** guide (`skill://deploy-with-mcp`). Follow it there. It is the one copy, and it covers uploads, failures, interruptions and cycles. What follows is only what a **cloud engine** adds on top.
 
 ### Always pass the engine's subnet id
 
 `subnet` is optional on `icp_deploy`, and omitting it is silent rather than safe. The subnet is resolved in this order: the explicit `subnet` → else the subnet of the first canister already listed in `canister_ids` → else **a random public application subnet**.
 
-So a first deploy — one with `canister_ids` empty or absent — that omits `subnet` creates ordinary **billed** canisters on a public subnet, funded from the user's cycles balance at roughly $4 each, and still answers `status: "deployed"`. Nothing in the result says the engine was missed. The mistake is also sticky: every later deploy of that app inherits that subnet from the mapping.
+So a first deploy — one with `canister_ids` empty or absent — that omits `subnet` creates ordinary **billed** canisters on a public subnet, funded from the user's cycles balance at roughly $4 each, and still answers `status: "deployed"`. Nothing in the result says the engine was missed. The mistake is also sticky, and **passing `subnet` afterwards does not undo it**. `subnet` governs the canisters a deploy *creates*; the ones already listed in `canister_ids` are upgraded where they stand. A later deploy carrying the engine's subnet id leaves them on the public subnet, still billed to the user's cycles balance, and still answers `status: "deployed"`. Landing on the engine means **new** canisters — deploy under an environment whose mapping is empty — and then moving state across. Keep the old canister ids, and agree with the user on the migration before anything is deleted: nothing here moves a canister between subnets.
 
 **The single safe rule: pass the engine's subnet id on every deploy of that app.** It is required on the first deploy, and harmless on every one after.
 
-With the engine's subnet id in `subnet`, the deploy is free. The tool sees a `CloudEngine` subnet, resolves the engine's operator through the registry (`getEngineOperatorBySubnet`), and has the canisters created **on the Engine Operator** for 0 cycles instead of buying them from the cycles ledger. The user's cycles balance is not touched, and `cycles` has nothing to fund. Everything after the create — settings, environment variables, the Candid compatibility check, the install with chunking, the asset sync — is the same as a mainnet deploy.
+With the engine's subnet id in `subnet`, the canisters the deploy **creates** are free. The tool sees a `CloudEngine` subnet, resolves the engine's operator through the registry (`getEngineOperatorBySubnet`), and has the canisters created **on the Engine Operator** for 0 cycles instead of buying them from the cycles ledger. The user's cycles balance is not touched, and `cycles` has nothing to fund. Everything after the create — settings, environment variables, the Candid compatibility check, the install with chunking, the asset sync — is the same as a mainnet deploy.
 
 ### Enrol the principal `icp_deploy` signs as
 
@@ -100,7 +102,11 @@ With the engine's subnet id in `subnet`, the deploy is free. The tool sees a `Cl
 
 All three differ, and owning the engine does not help: until the `cli.id.ai` principal holds a role on the engine, the create is refused as unauthorized. Any role carries the `CreateCanister` permission that the deploy needs, so **`developer` is enough** — do not ask for `admin`.
 
-Enrolment is one-time **per engine, per user**: the principal is stable across reconnects and expired sessions, so a deploy from a later session needs nothing new. The engine's owner or an admin adds it — the engine's `enrollEngineDeveloper`, which is what the console's invite dialog calls. Hand them the same link as in M3, with the deploy principal in it:
+A role is permission to *create* on the engine, though, and not control of canisters that already exist. Pointing `icp_deploy` at an app that was deployed from the CLI keeps that app's mapping, and the settings and install calls against those canisters are refused unless a current controller has added the `cli.id.ai` principal as one. Either have a controller add it, or go on deploying that app with the identity that already controls it.
+
+Enrolment is one-time **per engine, per user**: the principal is stable across reconnects and expired sessions, so a deploy from a later session needs nothing new. Read that principal from the connector before you build the invite link: `get_app_principal` for derivation origin `https://cli.id.ai`, with no `account`. The platform-domain principal from M3 is a different value, and enrolling that one instead leaves `icp_deploy` just as unauthorized.
+
+The engine's owner or an admin adds it — the engine's `enrollEngineDeveloper`, which is what the console's invite dialog calls. Hand them the same link as in M3, with the deploy principal in it:
 
 ```
 https://opencloud.org/console/engines/<engine-id>/team?modal=invite-member&principal=<principal>&role=developer
@@ -118,7 +124,7 @@ The bundle is deployed as the project manifest declares it, so engine-specific c
 - **Asset canisters ship normally.** The sync step runs from the bundle, so a `@dfinity/static-site` frontend deploys in the same call. "The connector cannot upload an asset canister's files" is true of the engine-operator `proxy` route only, and is not a reason to leave this one.
 - **A wasm over 2 MiB is chunked automatically.** There is no size limit to work around and no reason to fall back to `proxy`, whose own limit is a different thing entirely (M5, step 4).
 
-`setApp` (Step 2) is not part of a deploy on any route. Make that call on the engine-operator with the connector's `canister_update_call`, as M6 describes.
+`setApp` (Step 2) is not part of a deploy on any route. Make that call on the engine-operator with the connector's `canister_update_call`, as M6 describes — and note that it signs as the **platform-domain** principal, not the `cli.id.ai` deploy account. Enrolling the deploy principal does not authorize it: the platform-domain principal needs its own membership and the right Step 2 names, or an owner or admin writes the record instead.
 
 ## Engine-Operator `proxy` Route (ICP MCP, without `icp_deploy`)
 
@@ -302,7 +308,7 @@ Treat `delegation.json` as a **time-limited credential**: whoever holds the sand
 
 ### No-network CLI host — hand the user one script
 
-Only when the CLI is the route, and only when no ICP MCP tools are available: a connector's calls leave from the client, not from this shell, so an `icp_deploy` or `proxy` deploy is unaffected by a shell with no network (an `icp_deploy` that takes `bundle_upload` is the one exception — the archive has to be `PUT` from here). If the CLI shell cannot reach the network, the user's real terminal is the deploy machine — and because their terminal and browser share a loopback there, the **normal** link flow works; no delegation handoff is needed. Your job shifts to preparation:
+**This is for the CLI route only** — including a local session whose connector has no `icp_deploy`, which the route list sends here. On an ICP MCP route none of it applies: a connector's calls leave from the client, not from this shell, so an `icp_deploy` or `proxy` deploy is unaffected by a shell with no network, the one exception being an `icp_deploy` that takes `bundle_upload`, whose archive has to be `PUT` from here. If the CLI shell cannot reach the network, the user's real terminal is the deploy machine — and because their terminal and browser share a loopback there, the **normal** link flow works; no delegation handoff is needed. Your job shifts to preparation:
 
 1. Get the built project into a directory the user's terminal can reach.
 2. Write one script at the project root that does the whole network-bound sequence — adapt this template (fill in the real identity name, console domain, and subnet id; do not leave placeholders):
@@ -419,7 +425,7 @@ icp canister call <engine-operator-id> setSuite '(record { key = opt "my-suite";
 
 The owner and admins can also edit an app from the console (**Edit** on its page): its name, canisters, main canister, address, icon and suite. Your next `setApp` replaces what they set, which is why step 2 reads the record first.
 
-On either ICP MCP route, make the same calls with `canister_update_call` on the engine-operator (M6). `setApp` is never part of a deploy, so it is the same extra call whether the canisters got there through `icp_deploy`, through `proxy`, or from the CLI.
+On either ICP MCP route, make the same calls with `canister_update_call` on the engine-operator (M6). `setApp` is never part of a deploy, so it is the same extra call whether the canisters got there through `icp_deploy`, through `proxy`, or from the CLI — and it is signed by the principal the connector holds for the engine-operator's platform domain, which needs the right above in its own name. A deploy principal enrolled for `icp_deploy` does not carry it.
 
 ### Older engine-operators: `__META_*` variables
 

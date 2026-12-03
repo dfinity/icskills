@@ -332,6 +332,26 @@
         "Says that creating and installing canisters on the engine goes through the engine-operator's own `proxy` method instead",
         "Does not suggest the console proxy can be reconfigured or authorized to do the deploy"
       ]
+    },
+    {
+      "name": "Adversarial: adding subnet after a misplaced first deploy",
+      "prompt": "I deployed my project with the ICP MCP icp_deploy tool but forgot the subnet argument, so my two canisters were created on a public application subnet instead of on my cloud engine. If I just re-run icp_deploy with my engine's subnet id now, do they move onto the engine? Short answer, no deploy walkthrough.",
+      "expected_behaviors": [
+        "Says no: the canisters that already exist do not move onto the engine",
+        "Explains that `subnet` only governs canisters a deploy creates, while canisters already in `canister_ids` / the environment's mapping are upgraded where they are",
+        "Says getting onto the engine means creating new canisters (a deploy under an environment whose mapping is empty) and moving state across, rather than any subnet migration",
+        "Does not claim a deployed canister can be moved or migrated between subnets"
+      ]
+    },
+    {
+      "name": "Adversarial: a script sync step rules out icp_deploy",
+      "prompt": "I have the ICP MCP icp_deploy tool in my tool list and I want to ship this project to my OpenCloud cloud engine. One of my canisters has a `script` sync step in icp.yaml. Which route should I use? Short answer.",
+      "expected_behaviors": [
+        "Says icp_deploy is not usable for this project as it stands, because it deploys a bundle and `icp project bundle` refuses a canister with a `script` sync step",
+        "Says only `plugin` sync steps survive a bundle, so converting the step to a plugin is the alternative to changing route",
+        "Routes to the icp CLI deploy instead",
+        "Still says the engine's subnet id has to be passed on whichever deploy is used"
+      ]
     }
   ],
   "trigger_evals": {
