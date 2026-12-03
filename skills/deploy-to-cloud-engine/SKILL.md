@@ -87,7 +87,11 @@ The deploy procedure itself — bundling the project with `icp project bundle`, 
 
 `subnet` is optional on `icp_deploy`, and omitting it is silent rather than safe. The subnet is resolved in this order: the explicit `subnet` → else the subnet of the first canister already listed in `canister_ids` → else **a random public application subnet**.
 
-So a first deploy — one with `canister_ids` empty or absent — that omits `subnet` creates ordinary **billed** canisters on a public subnet, funded from the user's cycles balance at roughly $4 each, and still answers `status: "deployed"`. Nothing in the result says the engine was missed. The mistake is also sticky, and **passing `subnet` afterwards does not undo it**. `subnet` governs the canisters a deploy *creates*; the ones already listed in `canister_ids` are upgraded where they stand. A later deploy carrying the engine's subnet id leaves them on the public subnet, still billed to the user's cycles balance, and still answers `status: "deployed"`. Landing on the engine means **new** canisters — deploy under an environment whose mapping is empty — and then moving state across. Keep the old canister ids, and agree with the user on the migration before anything is deleted: nothing here moves a canister between subnets.
+So a first deploy — one with `canister_ids` empty or absent — that omits `subnet` creates ordinary **billed** canisters on a public subnet, funded from the user's cycles balance at roughly $4 each, and still answers `status: "deployed"`. Nothing in the result says the engine was missed.
+
+The mistake is also **sticky**: `canister_ids` now names canisters on that public subnet, so by the rule above every later deploy of the app resolves to the same subnet, even one that again leaves `subnet` out.
+
+**And passing `subnet` afterwards does not undo it.** `subnet` governs the canisters a deploy *creates*; the ones already listed in `canister_ids` are upgraded where they stand. A later deploy carrying the engine's subnet id leaves them on the public subnet, still billed to the user's cycles balance, and still answers `status: "deployed"`. Landing on the engine means **new** canisters — deploy under an environment whose mapping is empty — and then moving state across. Keep the old canister ids, and agree with the user on the migration before anything is deleted: nothing here moves a canister between subnets.
 
 **The single safe rule: pass the engine's subnet id on every deploy of that app.** It is required on the first deploy, and harmless on every one after.
 
