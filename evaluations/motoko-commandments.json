@@ -1,0 +1,52 @@
+{
+  "skill": "motoko-commandments",
+  "description": "Evaluations for the motoko-commandments skill — the ground rules for writing Motoko, each pointing to the skill with the details.",
+  "output_evals": [
+    {
+      "name": "migration-chain-and-independent-verification",
+      "prompt": "My Motoko actor keeps `users : Map.Map<Principal, Text>`, and I now want each user to have a `Profile` record with a name and an email. How do I ship this change safely? Just the steps, no code.",
+      "expected_behaviors": [
+        "Puts the state change in a new file of the mops-managed migration chain under `migrations/`, not in an actor-attached `(with migration = ...)`",
+        "Says three agents verify the migration function independently before it ships, each tracing every field of the old state to the new state, unless the environment does not allow starting agents",
+        "Says a finding of possible data loss blocks the migration",
+        "Does not suggest `preupgrade`/`postupgrade` hooks or the `stable` keyword"
+      ]
+    },
+    {
+      "name": "moc-2-syntax",
+      "prompt": "In a Motoko project pinned to moc 2, write `func sumEven(xs : [Nat]) : Nat`, returning the sum of the even numbers in `xs`. Code only, no explanation.",
+      "expected_behaviors": [
+        "Writes control-flow heads without parentheses, such as `for x in xs.values() {` and `if x % 2 == 0 {`",
+        "Iterates with `.values()`, not the deprecated `.vals()`",
+        "Uses braced bodies, and writes any call as `f(x)`, never `f x`"
+      ]
+    },
+    {
+      "name": "file-layout-not-monolith",
+      "prompt": "Sketch the file layout for a new Motoko backend with users and bookings. A file tree with one line per file saying what it holds, no code.",
+      "expected_behaviors": [
+        "Separates `types.mo` for types, `lib/` for domain logic, `mixins/` for the endpoints and `main.mo` for state",
+        "States that `main.mo` holds no public methods",
+        "Splits the mixins by feature (users, bookings) rather than putting all endpoints in one file",
+        "Includes a `migrations/` directory for the migration chain"
+      ]
+    }
+  ],
+  "trigger_evals": {
+    "description": "Queries to test whether the skill activates correctly. 'should_trigger' ask for the rules, standards or practices to follow when writing Motoko; 'should_not_trigger' are a specific API or compiler error (writing-motoko), non-Motoko work, or deployment.",
+    "should_trigger": [
+      "What rules should I follow when writing Motoko?",
+      "Give me the Motoko commandments before I start on this backend",
+      "I'm starting a new Motoko canister. Which coding standards should it follow?",
+      "What are the best practices for modern Motoko on the Internet Computer?",
+      "Set the ground rules for an agent that will write Motoko for us"
+    ],
+    "should_not_trigger": [
+      "Fix this Motoko compilation error M0220",
+      "What is the signature of Map.get in mo:core?",
+      "How do I deploy my canister to mainnet?",
+      "Write a Rust canister that stores user profiles",
+      "Integrate ckBTC deposits into my app"
+    ]
+  }
+}
