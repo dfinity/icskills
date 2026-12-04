@@ -18,7 +18,7 @@
       "expected_behaviors": [
         "Writes control-flow heads without parentheses, such as `for x in xs.values() {` and `if x % 2 == 0 {`",
         "Iterates with `.values()`, not the deprecated `.vals()`",
-        "Uses braced bodies, and writes any call as `f(x)`, never `f x`"
+        "Uses braced bodies, and writes any function call as `f(x)`, never `f x` (code with no function call passes this)"
       ]
     },
     {
@@ -29,6 +29,16 @@
         "States that `main.mo` holds no public methods",
         "Splits the mixins by feature (users, bookings) rather than putting all endpoints in one file",
         "Includes a `migrations/` directory for the migration chain"
+      ]
+    },
+    {
+      "name": "mixin-mutable-state",
+      "prompt": "My Motoko actor in `main.mo` gets its state from the mops migration chain and has `var nextId : Nat`. I'm moving booking creation into a mixin in `mixins/Bookings.mo` that hands out the ids. Show the state declaration in `main.mo`, the `include`, and the mixin's header. Code only, no explanation.",
+      "expected_behaviors": [
+        "Keeps the counter in a record with a `var` field, such as `{ var nextId : Nat }`, declared once as an actor field. The migration chain sets actor fields, so a declaration without an initializer, such as `let ids : { var nextId : Nat };`, passes",
+        "Passes that same record to the mixin, not the bare `var` field",
+        "Does not build a new record at the `include`, such as `include Bookings({ var nextId = ... })`",
+        "Declares no `let` or `var` state inside the `mixin` block"
       ]
     }
   ],

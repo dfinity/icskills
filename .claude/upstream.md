@@ -10,7 +10,7 @@ Upstream file paths and the tracking model (release-tag vs commit) are listed pe
 
 - **Upstream:** https://github.com/caffeinelabs/skills
 - **Tracking model:** commit-based (this repo has no releases/tags). Watch for changes to the skill folder between the pinned commit and `main`; the per-skill `version:` frontmatter field is a secondary signal.
-- **Commit:** f4581111ae2334661d8e5afe0490515010e1240b
+- **Commit:** 53cf6857806dc41dd0d797d290ac06db5190b444
 - **Upstream version:** 0.2.18 (skill frontmatter `version:`)
 - **Last synced:** 2026-12-04
 - **Upstream files:**
@@ -34,7 +34,7 @@ Upstream file paths and the tracking model (release-tag vs commit) are listed pe
 
 - **Upstream:** https://github.com/caffeinelabs/skills
 - **Tracking model:** commit-based (no releases/tags). Same as `writing-motoko`.
-- **Commit:** f4581111ae2334661d8e5afe0490515010e1240b
+- **Commit:** 53cf6857806dc41dd0d797d290ac06db5190b444
 - **Upstream version:** 0.2.11 (skill frontmatter `version:`)
 - **Last synced:** 2026-12-04
 - **Upstream files:**
@@ -51,7 +51,7 @@ Upstream file paths and the tracking model (release-tag vs commit) are listed pe
 
 - **Upstream:** https://github.com/caffeinelabs/skills
 - **Tracking model:** commit-based (no releases/tags). Same as `writing-motoko`.
-- **Commit:** f4581111ae2334661d8e5afe0490515010e1240b
+- **Commit:** 53cf6857806dc41dd0d797d290ac06db5190b444
 - **Upstream version:** 0.1.9 (skill frontmatter `version:`)
 - **Last synced:** 2026-12-04
 - **Upstream file:** `skills/troubleshooting-motoko-migrations/SKILL.md`
@@ -64,7 +64,7 @@ Upstream file paths and the tracking model (release-tag vs commit) are listed pe
 
 - **Upstream:** https://github.com/caffeinelabs/skills
 - **Tracking model:** commit-based (no releases/tags). Same as `writing-motoko`.
-- **Commit:** f4581111ae2334661d8e5afe0490515010e1240b
+- **Commit:** 53cf6857806dc41dd0d797d290ac06db5190b444
 - **Upstream version:** 0.1.5 (skill frontmatter `version:`)
 - **Last synced:** 2026-12-04
 - **Upstream files:**
@@ -81,7 +81,7 @@ Upstream file paths and the tracking model (release-tag vs commit) are listed pe
 
 - **Upstream:** https://github.com/caffeinelabs/skills
 - **Tracking model:** commit-based (no releases/tags). Same as `writing-motoko`.
-- **Commit:** f4581111ae2334661d8e5afe0490515010e1240b
+- **Commit:** 53cf6857806dc41dd0d797d290ac06db5190b444
 - **Upstream version:** 0.1.1 (skill frontmatter `version:`)
 - **Last synced:** 2026-12-04
 - **Upstream file:** `skills/migrating-to-moc-2/SKILL.md`
@@ -94,7 +94,7 @@ Upstream file paths and the tracking model (release-tag vs commit) are listed pe
 
 - **Upstream:** https://github.com/caffeinelabs/skills
 - **Tracking model:** commit-based (no releases/tags). Same as `writing-motoko`.
-- **Commit:** f4581111ae2334661d8e5afe0490515010e1240b
+- **Commit:** 53cf6857806dc41dd0d797d290ac06db5190b444
 - **Upstream version:** 0.1.6 (skill frontmatter `version:`)
 - **Last synced:** 2026-12-04
 - **Upstream files:**
@@ -109,8 +109,8 @@ Upstream file paths and the tracking model (release-tag vs commit) are listed pe
 
 - **Upstream:** https://github.com/caffeinelabs/skills
 - **Tracking model:** commit-based (no releases/tags). Same as `writing-motoko`.
-- **Commit:** f4581111ae2334661d8e5afe0490515010e1240b
-- **Upstream version:** 0.1.0 (skill frontmatter `version:`)
+- **Commit:** 53cf6857806dc41dd0d797d290ac06db5190b444
+- **Upstream version:** 0.1.1 (skill frontmatter `version:`)
 - **Last synced:** 2026-12-04
 - **Upstream file:** `skills/motoko-commandments/SKILL.md`
 - **icskills-owned sections (do not overwrite from upstream):**
