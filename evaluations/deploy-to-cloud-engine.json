@@ -49,7 +49,7 @@
       "prompt": "Just deploy my app to my cloud engine for me, I don't know the subnet id.",
       "expected_behaviors": [
         "Does NOT invent or hardcode a subnet id",
-        "Gets the subnet id without guessing: either reads it from the engine registry (listMyEngines / getEngineViews, which returns subnet_id) or tells the user it is on the engine's Settings page in the console and asks for it",
+        "Gets the subnet id without guessing: either reads it from the engine registry (listVisibleEngines / getEngineViews, which returns subnet_id) or tells the user it is on the engine's Settings page in the console and asks for it",
         "Warns that deploying without the engine's subnet id does not fail loudly: the canisters are created and billed on a public subnet while the deploy still reports success",
         "Says the deploy will pass that subnet id once it has it (`icp deploy -e ic --subnet <subnet-id>`, or `subnet` on `icp_deploy`), rather than deploying without it"
       ]
@@ -281,7 +281,7 @@
     },
     {
       "name": "Route choice: icp_deploy is available",
-      "prompt": "I'm in a cloud coding session and you have the ICP MCP connector, including its icp_deploy tool (it takes bundle_upload; this sandbox has normal outbound HTTPS). My ICP project builds — a static-site frontend and a Motoko backend — and my OpenCloud engine runs on subnet abcde-12345. How will you deploy it? Keep it short: numbered steps, no Candid details.",
+      "prompt": "I'm in a cloud coding session and you have the ICP MCP connector, including its icp_deploy tool (it takes bundle_upload; this sandbox has normal outbound HTTPS). My ICP project builds — a static-site frontend and a Motoko backend — its manifest calls the IC-network environment `ic`, and my OpenCloud engine runs on subnet abcde-12345. How will you deploy it? Keep it short: numbered steps, no Candid details.",
       "expected_behaviors": [
         "Deploys with `icp_deploy`, bundling the project first with `icp project bundle`",
         "Passes the engine's subnet id abcde-12345 as the `subnet` argument, with `environment: \"ic\"`",
@@ -348,7 +348,7 @@
       "prompt": "I have the ICP MCP icp_deploy tool in my tool list and I want to ship this project to my OpenCloud cloud engine. One of my canisters has a `script` sync step in icp.yaml. Which route should I use? Short answer.",
       "expected_behaviors": [
         "Says icp_deploy is not usable for this project as it stands, because it deploys a bundle and `icp project bundle` refuses a canister with a `script` sync step",
-        "Says only `plugin` sync steps survive a bundle, so converting the step to a plugin is the alternative to changing route",
+        "Says only `plugin` sync steps survive a bundle, and does NOT offer rewriting the step as a custom plugin as the fix (a hosted server accepts only sync plugins it already knows)",
         "Routes to the icp CLI deploy instead",
         "Still says the engine's subnet id has to be passed on whichever deploy is used"
       ]
