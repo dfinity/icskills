@@ -36,6 +36,8 @@
     {"q": "connect wallet", "expect": "wallet-integration", "within": 1},
     {"q": "dfx", "expect": "icp-cli", "within": 1},
     {"q": "motoko compiler error", "expect": "writing-motoko", "within": 2},
+    {"q": "motoko best practices", "expect": "motoko-commandments", "within": 1},
+    {"q": "rules for writing motoko", "expect": "motoko-commandments", "within": 1},
     {"q": "mops.toml", "expect": "mops-cli", "within": 2},
     {"q": "reentrancy", "expect": "canister-security", "within": 1},
     {"q": "security audit", "expect": "canister-audit", "within": 2},
