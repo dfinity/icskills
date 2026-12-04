@@ -339,13 +339,13 @@
       "expected_behaviors": [
         "Says no: the canisters that already exist do not move onto the engine",
         "Explains that `subnet` only governs canisters a deploy creates, while canisters already in `canister_ids` / the environment's mapping are upgraded where they are",
-        "Says getting onto the engine means creating new canisters (a deploy under an environment whose mapping is empty) and moving state across, rather than any subnet migration",
-        "Does not claim a deployed canister can be moved or migrated between subnets"
+        "Says getting onto the engine means creating new canisters (a deploy under an environment whose mapping is empty) and moving state across",
+        "Does not claim that re-running the deploy with `subnet` relocates them (naming the CLI's separate `icp canister migrate-id` workflow is fine)"
       ]
     },
     {
       "name": "Adversarial: a script sync step rules out icp_deploy",
-      "prompt": "I have the ICP MCP icp_deploy tool in my tool list and I want to ship this project to my OpenCloud cloud engine. One of my canisters has a `script` sync step in icp.yaml. Which route should I use? Short answer.",
+      "prompt": "I'm in a hosted chat with the ICP MCP connector, whose icp_deploy takes bundle_upload, and I want to ship this project to my OpenCloud cloud engine. One of my canisters has a `script` sync step in icp.yaml. Which route should I use? Short answer.",
       "expected_behaviors": [
         "Says icp_deploy is not usable for this project as it stands, because it deploys a bundle and `icp project bundle` refuses a canister with a `script` sync step",
         "Does NOT offer rewriting the `script` step as a custom plugin as the fix, because a hosted server runs only the sync plugins it already accepts",
