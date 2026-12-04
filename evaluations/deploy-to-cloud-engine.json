@@ -348,9 +348,9 @@
       "prompt": "I have the ICP MCP icp_deploy tool in my tool list and I want to ship this project to my OpenCloud cloud engine. One of my canisters has a `script` sync step in icp.yaml. Which route should I use? Short answer.",
       "expected_behaviors": [
         "Says icp_deploy is not usable for this project as it stands, because it deploys a bundle and `icp project bundle` refuses a canister with a `script` sync step",
-        "Says only `plugin` sync steps survive a bundle, and does NOT offer rewriting the step as a custom plugin as the fix (a hosted server accepts only sync plugins it already knows)",
+        "Does NOT offer rewriting the `script` step as a custom plugin as the fix, because a hosted server runs only the sync plugins it already accepts",
         "Routes to the icp CLI deploy instead",
-        "Still says the engine's subnet id has to be passed on whichever deploy is used"
+        "Still says the engine's subnet id must be passed on the deploy (`icp deploy -e ic --subnet <id>`)"
       ]
     }
   ],
