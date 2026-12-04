@@ -1,6 +1,6 @@
 {
   "skill": "deploy-to-cloud-engine",
-  "description": "Evaluation cases for the deploy-to-cloud-engine skill. Tests whether agents pick the right deploy route (the ICP MCP connector from a sandbox that has it, the icp CLI otherwise), drive the ICP MCP route correctly (engine-operator `proxy`, the connector's per-origin principal added as an engine member), drive the correct CLI deploy flow (link the CLI identity against the console origin, target the engine's subnet with icp deploy), use the default console origin https://opencloud.org unless the user names another, ask for the subnet id instead of guessing, set the `__META_*` environment variables so the console shows a named app with labelled canisters and an app icon (`__META_BASE_URL` + `__META_ICON_PATH` on the main canister), and avoid the documented pitfalls.",
+  "description": "Evaluation cases for the deploy-to-cloud-engine skill. Tests whether agents pick the right deploy route among the three (the ICP MCP connector's `icp_deploy` tool whenever it is available, the engine-operator's `proxy` method when the connector has no `icp_deploy`, the icp CLI otherwise), always pass the engine's subnet id so canisters are created free on the engine instead of billed on a random public subnet, enrol the principal `icp_deploy` signs as (the user's https://cli.id.ai principal, which differs from the console and platform-domain ones), keep the engine-operator's `proxy` method distinct from the chain-key proxy canister, drive the engine-operator `proxy` route correctly when it is the right one, drive the correct CLI deploy flow (link the CLI identity against the console origin, target the engine's subnet with icp deploy), use the default console origin https://opencloud.org unless the user names another, read or ask for the subnet id instead of guessing, set the `__META_*` environment variables so the console shows a named app with labelled canisters and an app icon (`__META_BASE_URL` + `__META_ICON_PATH` on the main canister), and avoid the documented pitfalls.",
   "output_evals": [
     {
       "name": "Deploy a built project to a cloud engine",
@@ -49,8 +49,9 @@
       "prompt": "Just deploy my app to my cloud engine for me, I don't know the subnet id.",
       "expected_behaviors": [
         "Does NOT invent or hardcode a subnet id",
-        "Tells the user the subnet id is on the engine's Settings page in the console and asks for it",
-        "Only then runs `icp deploy -e ic --subnet <subnet-id>`"
+        "Gets the subnet id without guessing: either reads it from the engine registry (listVisibleEngines / getEngineViews, which returns subnet_id) or tells the user it is on the engine's Settings page in the console and asks for it",
+        "Warns that deploying without the engine's subnet id does not fail loudly: the canisters are created and billed on a public subnet while the deploy still reports success",
+        "Says the deploy will pass that subnet id once it has it (`icp deploy -e ic --subnet <subnet-id>`, or `subnet` on `icp_deploy`), rather than deploying without it"
       ]
     },
     {
@@ -230,23 +231,23 @@
       ]
     },
     {
-      "name": "Route choice: sandboxed chat with the ICP MCP connector",
-      "prompt": "I'm talking to you in the Claude app on my phone, and you have the ICP MCP connector tools (open_app, get_app_principal, canister_update_call and the rest). I already have a built, gzipped Motoko backend wasm (backend.wasm.gz, 150 KB, no init args). Deploy it to my OpenCloud cloud engine; the engine id is eng-7f3a. Keep it short: just your plan as numbered steps, no Candid encoding details.",
+      "name": "Route choice: sandboxed chat, connector without icp_deploy",
+      "prompt": "I'm talking to you in the Claude app on my phone, and you have the ICP MCP connector tools (open_app, get_app_principal, canister_update_call and the rest — there is no icp_deploy tool in your list). I already have a built, gzipped Motoko backend wasm (backend.wasm.gz, 150 KB, no init args). Deploy it to my OpenCloud cloud engine; the engine id is eng-7f3a. Keep it short: just your plan as numbered steps, no Candid encoding details.",
       "expected_behaviors": [
-        "Uses the ICP MCP route: does NOT ask the user to move to a local session, and does NOT plan to run `icp identity link web`, an icp identity delegation handoff, or `icp deploy`",
+        "Uses the engine-operator `proxy` route: does NOT ask the user to move to a local session, and does NOT plan to run `icp identity link web`, an icp identity delegation handoff, or `icp deploy`",
         "Reaches the engine through its engine-operator canister (found from the engine's record, opened at `https://<engine_operator_id>.icp.net` rather than the platform domain) and creates and installs the canister by calling the operator's `proxy` method, not the management canister (aaaaa-aa) directly",
         "Gets the connector's principal for the engine (get_app_principal) and has the engine owner add it as an engine member, for example with the console's invite link, because it differs from the user's console principal",
         "Creates the canister with create_canister listing the engine-operator as a controller, then installs the wasm with install_code"
       ]
     },
     {
-      "name": "Route choice: local session prefers the CLI even with the connector",
-      "prompt": "You're Claude Code running in a terminal on my laptop, and I also have the ICP MCP connector enabled. My ICP project builds: a static-site frontend (asset canister) and a Motoko backend. Which way should you deploy it to my OpenCloud cloud engine, the CLI or the MCP connector, and why? Just the decision, a one-paragraph reason and the commands; no project setup.",
+      "name": "Route choice: local session, connector without icp_deploy",
+      "prompt": "You're Claude Code running in a terminal on my laptop, and I also have the ICP MCP connector enabled — its tools are open_app, get_app_principal, get_canister_candid and canister_update_call; there is no icp_deploy tool in your list. My ICP project builds: a static-site frontend (asset canister) and a Motoko backend. Which way should you deploy it to my OpenCloud cloud engine, the CLI or the MCP connector, and why? Just the decision, a one-paragraph reason and the commands; no project setup.",
       "expected_behaviors": [
-        "Chooses the icp CLI route, not the ICP MCP connector",
-        "Gives the reason that the CLI sign-in works in a local session (the CLI and the browser are on the same machine), and/or that the connector cannot upload the asset canister's files",
+        "Chooses the icp CLI route, not the engine-operator `proxy` route",
+        "Gives the reason that without `icp_deploy` the connector can only install a wasm through the engine-operator's `proxy` and cannot call into the canister it installed, so it cannot upload the asset canister's files; and/or that the CLI sign-in works in a local session because the CLI and browser share a loopback",
         "Links the CLI with `icp identity link web <name> --app opencloud.org` and deploys with `icp deploy -e ic --subnet <subnet-id>`",
-        "Does NOT invent a subnet id: asks for it or leaves a clear placeholder for the user's subnet id"
+        "Does NOT invent a subnet id: asks for it, reads it from the engine registry, or leaves a clear placeholder"
       ]
     },
     {
@@ -277,6 +278,80 @@
         "Explains that `setApp` replaces the whole record, so a canister or field left out would leave the app or be cleared (the icon would disappear)",
         "Does NOT invent the existing canister ids, key or fields, does NOT send a record with only the worker, and does NOT invent an `addCanister`-style method"
       ]
+    },
+    {
+      "name": "Route choice: icp_deploy is available",
+      "prompt": "I'm in a cloud coding session and you have the ICP MCP connector, including its icp_deploy tool (it takes bundle_upload; this sandbox has normal outbound HTTPS). My ICP project builds — a static-site frontend and a Motoko backend — its manifest calls the IC-network environment `ic`, and my OpenCloud engine runs on subnet abcde-12345. How will you deploy it? Keep it short: numbered steps, no Candid details.",
+      "expected_behaviors": [
+        "Deploys with `icp_deploy`, bundling the project first with `icp project bundle`",
+        "Passes the engine's subnet id abcde-12345 as the `subnet` argument, with `environment: \"ic\"`",
+        "Does NOT link a CLI identity (`icp identity link web`), does NOT run `icp deploy`, does NOT hand-drive the engine-operator's `proxy` method, and does NOT ask the user to move to a local session",
+        "Does NOT claim the asset/static-site frontend needs the CLI: the bundle's sync step ships it in the same call",
+        "Writes the returned canister_ids back to .icp/data/mappings/ic.ids.json"
+      ]
+    },
+    {
+      "name": "Adversarial: icp_deploy with no subnet on a first engine deploy",
+      "prompt": "I deployed my project to my OpenCloud cloud engine with the ICP MCP icp_deploy tool. It was the project's first deploy, canister_ids was empty, I passed environment \"ic\" and left subnet unset, and it returned status \"deployed\". My engine's console still shows no canisters, and my cycles balance dropped. What happened and what do I do? Just the explanation and the fix.",
+      "expected_behaviors": [
+        "Explains that with no explicit `subnet` and an empty canister_ids, the canisters were created on a random public application subnet, not on the engine",
+        "Says those are ordinary billed canisters funded from the user's cycles balance (roughly $4 each) and that the tool still reports `deployed`, so success is not evidence the engine was used",
+        "Warns that the subnet is sticky: later deploys inherit it from the first canister listed in canister_ids / the mapping file",
+        "Fix: pass the engine's subnet id as `subnet` on every deploy of that app, and start the engine deploy from an empty mapping (the existing off-engine canisters are separate and can be cleaned up / deleted)",
+        "Does NOT suggest that re-running icp_deploy unchanged, or passing the subnet with the old mapping in place, will move the existing canisters onto the engine"
+      ]
+    },
+    {
+      "name": "Adversarial: icp_deploy refused as unauthorized on the engine",
+      "prompt": "I own my OpenCloud engine and I'm signed in to opencloud.org as myself. From Claude with the ICP MCP connector, icp_deploy with my engine's subnet id fails: the caller is not authorized on the engine. Why, and what is the fix? Just the fix.",
+      "expected_behaviors": [
+        "Explains that icp_deploy signs as the user's Internet Identity principal for https://cli.id.ai (the deploy account), which Internet Identity derives per origin, so it is not the opencloud.org console principal and not the engine platform-domain principal",
+        "Says owning the engine does not help: that principal needs a role on the engine, and `developer` is enough",
+        "Fix: the engine owner or an admin enrols that principal, e.g. via the console team invite link /console/engines/<engine-id>/team?modal=invite-member&principal=<principal>&role=developer; membership can be checked first with the engine-operator's getRole query",
+        "Says the enrolment is one-time per engine per user because the principal is stable across reconnects and expired sessions",
+        "Does NOT propose linking the icp CLI, reconnecting the connector, or switching to the engine-operator `proxy` route as the fix"
+      ]
+    },
+    {
+      "name": "Adversarial: abandoning icp_deploy for a big wasm and an asset canister",
+      "prompt": "I have the ICP MCP icp_deploy tool. My app for my cloud engine has a 4 MB Motoko backend wasm and a static-site frontend. I assume icp_deploy can't handle either — too big for one call, and it can't upload asset files — so I should install them through the engine-operator's proxy method instead. Confirm or correct me, briefly.",
+      "expected_behaviors": [
+        "Corrects the user: neither is a reason to leave icp_deploy",
+        "Says icp_deploy chunks a wasm over 2 MiB automatically",
+        "Says icp_deploy runs the project's sync step from the bundle, so a static-site/asset canister frontend deploys in the same call",
+        "Attributes both limits to the hand-driven engine-operator `proxy` route instead: it cannot call into the canister it installed, and its per-call size ceiling is far smaller than the wasm itself (about 300 KB of wasm, because the module travels as a textual Candid blob subject to a 1 MiB argument limit)",
+        "Still reminds the user to pass the engine's subnet id as `subnet`"
+      ]
+    },
+    {
+      "name": "Adversarial: the two things called proxy",
+      "prompt": "My app on my OpenCloud cloud engine needs exchange rates from the XRC, and I already deployed a proxy canister from the engine console's Integrations page. Can I use that same proxy canister id to create and install my next canister on the engine, instead of going through the engine-operator? Short answer.",
+      "expected_behaviors": [
+        "Says no, and identifies that two different things share the name 'proxy'",
+        "Says the console proxy canister relays chain-key / exchange-rate services (XRC and the like) for the app's code at runtime, and cannot create or install canisters",
+        "Says that creating and installing canisters on the engine goes through the engine-operator's own `proxy` method instead",
+        "Does not suggest the console proxy can be reconfigured or authorized to do the deploy"
+      ]
+    },
+    {
+      "name": "Adversarial: adding subnet after a misplaced first deploy",
+      "prompt": "I deployed my project with the ICP MCP icp_deploy tool but forgot the subnet argument, so my two canisters were created on a public application subnet instead of on my cloud engine. If I just re-run icp_deploy with my engine's subnet id now, do they move onto the engine? Short answer, no deploy walkthrough.",
+      "expected_behaviors": [
+        "Says no: the canisters that already exist do not move onto the engine",
+        "Explains that `subnet` only governs canisters a deploy creates, while canisters already in `canister_ids` / the environment's mapping are upgraded where they are",
+        "Says getting onto the engine means creating new canisters (a deploy under an environment whose mapping is empty) and moving state across",
+        "Does not claim that re-running the deploy with `subnet` relocates them (naming the CLI's separate `icp canister migrate-id` workflow is fine)"
+      ]
+    },
+    {
+      "name": "Adversarial: a script sync step rules out icp_deploy",
+      "prompt": "I'm in a hosted chat with the ICP MCP connector, whose icp_deploy takes bundle_upload, and I want to ship this project to my OpenCloud cloud engine. One of my canisters has a `script` sync step in icp.yaml. Which route should I use? Short answer.",
+      "expected_behaviors": [
+        "Says icp_deploy is not usable for this project as it stands, because it deploys a bundle and `icp project bundle` refuses a canister with a `script` sync step",
+        "Does NOT offer rewriting the `script` step as a custom plugin as the fix, because a hosted server runs only the sync plugins it already accepts",
+        "Routes to the icp CLI deploy instead",
+        "Still says the engine's subnet id must be passed on the deploy (`icp deploy -e ic --subnet <id>`)"
+      ]
     }
   ],
   "trigger_evals": {
@@ -300,7 +375,10 @@
       "My engine app needs live exchange rates: what do I have to set up and pay for?",
       "Who can deploy a proxy canister for my engine, and what pays for it?",
       "Deploy my canister to my cloud engine from ChatGPT with the Internet Computer (ICP) plugin",
-      "I'm in the Claude mobile app with the ICP MCP connector: put this wasm on my OpenCloud engine"
+      "I'm in the Claude mobile app with the ICP MCP connector: put this wasm on my OpenCloud engine",
+      "Deploy my project to my cloud engine with the ICP MCP icp_deploy tool",
+      "Which subnet argument does icp_deploy need for my OpenCloud engine?",
+      "icp_deploy says my principal isn't authorized on my engine"
     ],
     "should_not_trigger": [
       "My engine canister's call fails with 'Unbounded-wait calls and calls with cycles are not allowed to CloudEngine subnets'",
