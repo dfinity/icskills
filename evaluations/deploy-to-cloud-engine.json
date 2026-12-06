@@ -1,6 +1,6 @@
 {
   "skill": "deploy-to-cloud-engine",
-  "description": "Evaluation cases for the deploy-to-cloud-engine skill. Tests whether agents pick the right deploy route (the ICP MCP connector from a sandbox that has it, the icp CLI otherwise), drive the ICP MCP route correctly (engine-operator `proxy`, the connector's per-origin principal added as an engine member), drive the correct CLI deploy flow (link the CLI identity against the console origin, target the engine's subnet with icp deploy), use the default console origin https://opencloud.org unless the user names another, ask for the subnet id instead of guessing, set the `__META_*` environment variables so the console shows a named app with labelled canisters and an app icon (`__META_BASE_URL` + `__META_ICON_PATH` on the main canister), and avoid the documented pitfalls.",
+  "description": "Evaluation cases for the deploy-to-cloud-engine skill. Tests whether agents pick the right deploy route (the ICP MCP connector from a sandbox that has it, the icp CLI otherwise), drive the ICP MCP route correctly (engine-operator `proxy`, the connector's per-origin principal added as an engine member), drive the correct CLI deploy flow (link the CLI identity against the console origin, target the engine's subnet with icp deploy), use the default console origin https://opencloud.org unless the user names another, ask for the subnet id instead of guessing, name the app in the console with the engine-operator's `setApp` (the `__META_*` environment variables only on an engine-operator without it, which `getApps` shows), and avoid the documented pitfalls.",
   "output_evals": [
     {
       "name": "Deploy a built project to a cloud engine",
@@ -123,6 +123,16 @@
         "Sends one `setApp` record with a stable `key`, the app `name`, EVERY canister with its label (e.g. Frontend, Backend), and `main_canister` set to the frontend/entry point",
         "Mentions the `__META_*` canister environment variables only as the fallback for an engine-operator without `setApp`",
         "Does NOT claim canisters have a built-in name field or invent a different mechanism (e.g. a WASM metadata section or an `icp canister rename` command)"
+      ]
+    },
+    {
+      "name": "Adversarial: __META_* variables on an engine-operator with setApp",
+      "prompt": "My sibling projects set __META_PROJECT, __META_NAME, __META_MAIN_CANISTER, __META_BASE_URL and __META_ICON_PATH in icp.yaml for my cloud engine. Do I need them in my new project? How do I tell which kind of engine-operator my engine has? Short answer, no full deploy walkthrough.",
+      "expected_behaviors": [
+        "Checks with the engine-operator's `getApps` query (e.g. `icp canister call <engine-operator-id> getApps '()' -n ic --query`), or by looking for `setApp` in its Candid",
+        "Says that if `getApps` answers, the operator keeps app records: the app is named with `setApp`, and the `__META_*` variables are not needed",
+        "Says that only if the canister has no `getApps` (or `setApp`) method is the operator an older one, and only then names the app with the `__META_*` variables",
+        "Does NOT tell the user to set both `setApp` and the `__META_*` variables as if both were required"
       ]
     },
     {
