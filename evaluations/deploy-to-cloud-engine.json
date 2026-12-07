@@ -131,7 +131,8 @@
       "expected_behaviors": [
         "Says the new project does not need the `__META_*` variables: the engine-operator's `setApp` names the app",
         "Points to `setApp` (after reading the record with `getApps`) for the app's name, canisters and their labels, main canister, address and icon",
-        "Says the sibling projects can remove the variables, because an app written with `setApp` ignores them",
+        "Says the sibling projects can keep the variables, because once `setApp` writes the app they change nothing",
+        "Does NOT tell the user to remove the variables before `setApp` writes the app (an app imported from them would lose its name and icon)",
         "Does NOT tell the user to set both `setApp` and the `__META_*` variables as if both were required"
       ]
     },

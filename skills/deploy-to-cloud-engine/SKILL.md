@@ -356,7 +356,7 @@ On the ICP MCP route, make the same calls with `canister_update_call` on the eng
 
 ### `__META_*` variables: do not set them
 
-Older guides and projects name the app with canister environment variables: `__META_PROJECT`, `__META_NAME`, `__META_MAIN_CANISTER`, `__META_BASE_URL` and `__META_ICON_PATH`. Every engine-operator now has `setApp`, so do not add them to a project. The operator still imports them from a project that sets them, but an app written with `setApp` ignores its canisters' variables from then on. A project that already sets them can remove them: after `setApp`, they change nothing.
+Older guides and projects name the app with canister environment variables: `__META_PROJECT`, `__META_NAME`, `__META_MAIN_CANISTER`, `__META_BASE_URL` and `__META_ICON_PATH`. Every engine-operator now has `setApp`, so do not add them to a project. The operator still imports them from a project that sets them, but an app written with `setApp` ignores its canisters' variables from then on. A project that already sets them can keep them: once `setApp` writes the app, they change nothing.
 
 ### Pin the Internet Identity derivation origin (if the app signs users in)
 
