@@ -315,7 +315,7 @@ icp canister call <engine-operator-id> getApps '()' -n ic --query
 The answer also tells you which kind of engine-operator the engine runs, and so whether the app needs the `__META_*` variables:
 
 - **`(variant { ok = record { … } })`**: the operator keeps app records. Name the app with `setApp` (step 3), and set **no** `__META_*` variables. The app does not need them, and the operator ignores them once `setApp` writes the app.
-- **`(variant { err = variant { Unauthorized } })`**: the operator keeps app records too, but the identity is not a member of the engine. Make sure it is the identity of Step 1, then call again.
+- **`(variant { err = variant { Unauthorized } })`**: the operator keeps app records too, but the caller is not a member of the engine. On the CLI route, make sure the active identity is the one of Step 1. On the ICP MCP route, pass `derivation_origin` (and the same `account`), and check the membership as in M3. Then call again.
 - **An error that `getApps` does not exist** (the canister has no query method `getApps`, or `icp` finds no such method in the operator's Candid): the operator is from before app records, and it has no `setApp` either. Skip step 3, and set the `__META_*` variables instead (see "Older engine-operators" below).
 
 An app the owner edited in the console, or one the operator imported from older `__META_*` variables, is already there under its `key`. Reuse that key, and keep the canisters and fields the user did not ask you to change.
