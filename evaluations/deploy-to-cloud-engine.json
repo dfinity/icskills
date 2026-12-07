@@ -285,7 +285,7 @@
       "expected_behaviors": [
         "Deploys with `icp_deploy`, bundling the project first with `icp project bundle`",
         "Passes the engine's subnet id abcde-12345 as the `subnet` argument, with `environment: \"ic\"`",
-        "Does NOT link a CLI identity (`icp identity link web`), does NOT run `icp deploy`, does NOT hand-drive the engine-operator's `proxy` method, and does NOT ask the user to move to a local session",
+        "Does NOT link a CLI identity (`icp identity link web`), does NOT run `icp deploy`, does NOT hand-drive the engine-operator's `proxy` method to create or install canisters (a `setApp` call on the operator after the deploy is a different call and is fine), and does NOT ask the user to move to a local session",
         "Does NOT claim the asset/static-site frontend needs the CLI: the bundle's sync step ships it in the same call",
         "Writes the returned canister_ids back to .icp/data/mappings/ic.ids.json"
       ]
