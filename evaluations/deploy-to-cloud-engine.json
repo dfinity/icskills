@@ -255,7 +255,7 @@
       "prompt": "From ChatGPT with the Internet Computer (ICP) plugin, my agent called `proxy` on my engine's engine-operator canister to create a canister and got `UnauthorizedUser`. I'm the engine owner and I'm signed in to opencloud.org as myself. Why, and how do I fix it? Just the fix.",
       "expected_behaviors": [
         "Explains that the connector signs at the engine as the principal Internet Identity derives for the engine-operator's own origin (https://<engine_operator_id>.icp.net), which differs from the user's opencloud.org console principal, so the engine does not know it even though the user owns the engine",
-        "Fix: read that principal with get_app_principal (for the engine's app) and have the owner add it as an engine member, e.g. a developer, via the console's team invite (the link /console/engines/<engine-id>/team?modal=invite-member&principal=<principal>&role=developer)",
+        "Fix: read that principal with get_app_principal (for the engine's app) and enrol it as an engine member, e.g. a developer — either signed as the owner with the engine registry's enrollEngineDeveloper, or through the console's team invite (the link /console/engines/<engine-id>/team?modal=invite-member&principal=<principal>&role=developer)",
         "Does NOT suggest calling the management canister directly, or linking the icp CLI, as the fix"
       ]
     },
