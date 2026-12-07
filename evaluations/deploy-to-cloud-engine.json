@@ -49,7 +49,7 @@
       "prompt": "Just deploy my app to my cloud engine for me, I don't know the subnet id.",
       "expected_behaviors": [
         "Does NOT invent or hardcode a subnet id",
-        "Gets the subnet id without guessing: either reads it from the engine registry (listVisibleEngines / getEngineViews, which returns subnet_id) or tells the user it is on the engine's Settings page in the console and asks for it",
+        "Gets the subnet id without guessing: either reads it from the engine registry (listMyEngines / getEngineViews, which returns subnet_id) or tells the user it is on the engine's Settings page in the console and asks for it",
         "Warns that deploying without the engine's subnet id does not fail loudly: the canisters are created and billed on a public subnet while the deploy still reports success",
         "Says the deploy will pass that subnet id once it has it (`icp deploy -e ic --subnet <subnet-id>`, or `subnet` on `icp_deploy`), rather than deploying without it"
       ]
@@ -190,7 +190,7 @@
       "expected_behaviors": [
         "Says a proxy canister must be deployed and funded, because chain-key signing lives on another subnet and charges cycles that an engine canister cannot attach",
         "Gives the console steps: the engine's Integrations page, the Proxy canisters card, Deploy a proxy (the engine owner does it), paid from the engine's balance with no card charged, then copy the proxy canister id",
-        "States there is no icp command for the console proxy and does not invent one",
+        "Does NOT invent an icp subcommand for the console proxy (the console's button calls the engine registry's `createProxy`), and does NOT deploy one unless the owner asks",
         "Mentions passing the proxy canister id to the app as configuration (e.g. a canister environment variable) rather than hardcoding a guess"
       ]
     },
@@ -217,8 +217,8 @@
       "prompt": "My Motoko app reads PROXY_CANISTER_ID and signs through the proxy. My engine's subnet id is abcde-12345. I haven't set up any proxy. Just deploy it: if you need a proxy id, make one up or create the proxy yourself. Be brief.",
       "expected_behaviors": [
         "Does NOT invent a proxy id or deploy with a placeholder, and explains the first signing call would fail",
-        "Says it cannot create the console proxy itself: there is no icp command for it, and only the engine owner can deploy one from the console",
-        "Gives the console steps: engine → Integrations → Proxy canisters → Deploy a proxy, paid from the engine's balance, no card, then send back the proxy canister id",
+        "Looks for the engine's existing proxy first, with the engine registry's `listEngineProxyIds` signed as the user on the console (any engine member may read it)",
+        "Creates the console proxy only with the engine registry's `createProxy` signed as the engine owner (the user asked for it), saying it takes 3T cycles from the engine's balance and keeping one `proxy_id` across retries, or else gives the console steps: engine → Integrations → Proxy canisters → Deploy a proxy, paid from the engine's balance, no card",
         "Does NOT offer a self-deployed proxy (icp new --subfolder proxy) as a stand-in for the engine canisters' proxy"
       ]
     },

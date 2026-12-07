@@ -53,18 +53,18 @@ Before running any `icp` command you are unsure of, run `icp <subcommand> --help
 
 ## What You Need
 
-Two values, and a third for some apps. Look for them first in `icp.yaml` or earlier in the conversation. One has a default; one you can read for yourself; one you must ask for:
+Two values, and a third for some apps. Look for them first in `icp.yaml` or earlier in the conversation. One has a default, and the other two you can usually look up before asking:
 
 1. **Console origin** — the URL the user signs in to their cloud engine console with. **Defaults to `https://opencloud.org`** (the main OpenCloud console). Its host is the `--app` value in Step 1, so the linked CLI identity derives the **same principal that administers the engine**. Use the default, but say so and give the user a chance to override before linking:
    - Say: "I'll link the CLI against `https://opencloud.org`, the default console. If you sign in to your engine console at a different URL, tell me now."
    - Only use a different origin when the user names one — never substitute another URL on your own; the `--app` domain determines the derived principal (see "Wrong or missing `--app` domain" among the CLI-route pitfalls).
    - On either ICP MCP route there is no `--app`; the console origin is where you look the engine up and where the owner confirms the deploying principal's access (M1, M3).
 2. **Subnet id**: the subnet the engine runs on — `subnet` for `icp_deploy`, `--subnet` for `icp deploy`. Required on every deploy of the app on both of those routes (see "Always pass the engine's subnet id" below). You can usually get it yourself rather than asking:
-   - **Read it from the engine registry.** Signed as the user, the registry canister behind the console answers `listVisibleEngines` with the engines they own, each record carrying `subnet_id`, `engine_operator_id` and `platform_domain`. `getEngineViews` returns the same fields for engine ids you already have. That is the same lookup M1 does, and it gives you all three values at once. With the CLI, `getEngineOperatorBySubnet` goes the other way (Step 2, step 1).
+   - **Read it from the engine registry.** Signed as the user, the registry canister behind the console answers `listMyEngines` with the engines they are on, and `getEngineViews '(vec { "<id>"; … })'` returns each one's `subnet_id`, `engine_operator_id` and `platform_domain`. That is the same lookup M1 does, and it gives you all three values at once. With the CLI, `getEngineOperatorBySubnet` goes the other way (Step 2, step 1).
    - **Or ask the user**, when the registry is not reachable or the user has several engines and you cannot tell which they mean: "What is your engine's subnet id? It is on your engine's **Settings** page in the console, under the engine's identifiers." It is also in the console's command palette.
    - **Never guess or invent one.** A wrong subnet id fails the deploy or lands the canisters somewhere else entirely, at the user's expense.
    - On the engine-operator `proxy` route you need the **engine id** instead (M1): the operator creates canisters on its own engine, so there is no subnet to pass.
-3. **Proxy canister id**: only if the app calls threshold ECDSA/Schnorr, vetKD, the exchange-rate canister, the Bitcoin API, or the EVM/SOL RPC canisters (look for a `PROXY_CANISTER_ID` variable, or a call to a `proxy` method). There is **no default**, you cannot create the console proxy yourself, and a self-deployed one is no substitute (Step 5). If absent, **ask before deploying**:
+3. **Proxy canister id**: only if the app calls threshold ECDSA/Schnorr, vetKD, the exchange-rate canister, the Bitcoin API, or the EVM/SOL RPC canisters (look for a `PROXY_CANISTER_ID` variable, or a call to a `proxy` method). There is **no default**, and a self-deployed proxy is no substitute (Step 5). If absent, **look it up before deploying**: signed as anyone on the engine, the engine registry's `listEngineProxyIds` query names the engine's proxies (Step 5, "Find the engine's proxy"). If it answers `Unauthorized`, or finds none, **ask before deploying**:
    - Ask: "This app needs your engine's proxy canister. If the engine has one, send me its id (engine → Integrations → Proxy canisters). If not, the engine owner can deploy one there with Deploy a proxy: it is paid from the engine's balance, no card. Then send me its id."
 
 Record them so you do not re-ask within the session.
@@ -603,7 +603,7 @@ Skip this step unless the app calls **threshold ECDSA or Schnorr** (Bitcoin, Eth
 
 Those services live on other subnets and charge cycles per call, and an engine canister can neither hold cycles nor send a cycle-bearing message across the engine boundary. A **proxy canister** on a normal Application subnet makes the call on its behalf and pays from its own balance.
 
-If you are writing or deploying such an app and do not have the proxy id yet, ask for it now (What You Need, item 3) rather than deploying with a placeholder: the first proxied call would fail.
+If you are writing or deploying such an app and do not have the proxy id yet, look it up now ("Find the engine's proxy" below), or ask for it (What You Need, item 3), rather than deploying with a placeholder: the first proxied call would fail.
 
 ### Which proxy
 
@@ -611,7 +611,7 @@ Two different canisters can play this role, and picking the wrong one produces a
 
 | | **Console proxy** | **Self-deployed proxy** |
 |---|---|---|
-| Deployed by | The engine's **owner**, from the console | You, with `icp` |
+| Deployed by | The engine's **owner**, from the console (or the registry's `createProxy`, signed as the owner) | You, with `icp` |
 | Authorized callers | Every canister on the engine's **subnet** (checked with the NNS registry), plus its controller | **Controllers only** |
 | Your engine canisters may call it | Yes, automatically | Only after you add each one as a controller |
 | What it relays for them | Only chain-key, Bitcoin and exchange-rate / RPC services (list in `cloud-engine-canisters`) | Anything |
@@ -624,19 +624,48 @@ Two different canisters can play this role, and picking the wrong one produces a
 
 They are not substitutes, and they derive **different keys**: see the derivation warning in `cloud-engine-canisters` before switching an app from one to the other.
 
-### Console proxy: the engine owner deploys it (a console action, not a CLI one)
+### Find the engine's proxy
 
-Only the engine's **owner** can deploy one, and only from the console. There is no `icp` command for it, and nothing an agent can call creates one: the console endpoints behind the button authenticate with a browser session cookie minted by the Internet Identity login. Hand the user these steps and wait for the proxy canister id:
+The engine registry canister (`q6cfj-fyaaa-aaaar-qb77q-cai` on mainnet, the `engine-canister` in `https://opencloud.org/.well-known/ic-architecture`) keeps every engine's console proxies. Its `listEngineProxyIds` query names the ones the engine's canisters can call to **anyone on the engine** (owner, admin or developer), signed as the principal they use on the console:
+
+- **CLI route**: the identity linked in Step 1 against the console origin. You need the engine id: the user's, from the console URL (`/console/engines/<engine-id>/…`), or one `listMyEngines` lists (the engines you are on). With several, `getEngineViews '(vec { "<id>"; … })'` gives each one's `subnet_id`: take the one on the engine's subnet (What You Need, item 2). These queries are free:
+
+  ```bash
+  icp canister call q6cfj-fyaaa-aaaar-qb77q-cai listMyEngines '()' -n ic --query
+  icp canister call q6cfj-fyaaa-aaaar-qb77q-cai listEngineProxyIds '("<engine-id>")' -n ic --query
+  ```
+
+- **ICP MCP route**: `open_app` on the console origin (M1), then query `listEngineProxyIds` with `("<engine-id>")`, passing the `derivation_origin` that `open_app` returned. A Questions-only session can make this read. Not the principal you sign as at the engine (M3): that one is derived for the platform domain, is not on the engine, and the registry answers it `Unauthorized`.
+
+Read the answer:
+
+- **`ok` with records `{ proxy_id = "…"; canister_id = principal "…" }`**: each is installed and relays for the engine's canisters, and its `canister_id` is the id to wire into the app (below). If there is exactly one, use it and tell the user which id you took.
+- **Several, and the app signs or derives keys**: ask the user which one the app is to use, since every derived key follows that choice. Never pick one for them. For other targets any of them relays the same calls: take one and name it.
+- **`ok = vec {}`**: no proxy is installed yet, but one may still be deploying, and another deploy takes another 3T cycles from the engine's balance. Signed as the owner, query `listProxies` with the same argument: a `Creating` or `Created` proxy is a deploy under way, so query again shortly. Signed as anyone else, ask the user whether a deploy is under way and wait for it. Only when none is does the owner deploy one (below).
+- **`err = variant { Unauthorized }`** or **`NotFound`**: you are not signed as someone on the engine (for example, signed for another origin), or the engine id is wrong. Ask the user for the id (What You Need, item 3).
+- **An error that the canister has no query method `listEngineProxyIds`**: the registry predates it. Its `listProxies` query, same argument and route, answers the engine's **owner** only; anyone else gets `Unauthorized` (ask the user, as above). Use a proxy whose `state` is `Ready = record { canister_id = principal "…" }`; `Creating` or `Created` is a deploy still under way, so query again shortly.
+
+### Console proxy: the engine owner deploys it
+
+Only the engine's **owner** can deploy one. There is no `icp` subcommand for it: the console's **Deploy a proxy** button calls the engine registry's `createProxy`, signed as the owner, and that takes the proxy's first cycles (3T) out of the engine's balance. So hand the owner these steps, then look the proxy up again ("Find the engine's proxy") or wait for them to send its id:
 
 1. Open the engine in the console → **Integrations** in the engine's sidebar → the **Proxy canisters** card.
 2. **Deploy a proxy**, then **Deploy proxy** in the dialog. There is no amount to choose and no card is charged: the proxy is created on a normal Application subnet out of the engine's balance, starting with a few dollars' worth of cycles.
-3. Copy the **proxy canister id** from the card's table (it opens after a deploy; otherwise expand it with the **N deployed** toggle). That id is what the app calls.
+3. Copy the **proxy canister id** from the card's table (it opens after a deploy; otherwise expand it with the **N deployed** toggle). That id is what the app calls. Admins and developers see the same ids there, without balances.
 
 The deploy is refused while the engine is not serving, or when the engine's balance has too little free to cover the proxy's first cycles: the owner adds funds to the engine, then retries.
 
+**Deploying it for the owner.** Only when the owner tells you to, and signed as the owner as in "Find the engine's proxy" (on the ICP MCP route, the same arguments in a `canister_update_call` on the registry):
+
+```bash
+icp canister call q6cfj-fyaaa-aaaar-qb77q-cai createProxy '(record { engine_id = "<engine-id>"; proxy_id = "proxy-<uuid-v4>" })' -n ic
+```
+
+`proxy_id` is your name for the proxy, unique on the engine: generate one and keep it. A call repeated with the same `proxy_id` finishes that proxy or answers with it, while a new `proxy_id` pays for a second proxy, so retry a timeout or an error with the same one. `err = variant { BadRequest = "another write is in flight for this engine" }` is transient: retry after a few seconds. Any other `BadRequest` says why the engine cannot fund a proxy (as above), and `Unauthorized` means you are not signed as the owner.
+
 **How it stays funded.** Every few minutes while its balance is below a low threshold, the proxy asks for a top-up, which is sent out of the engine's balance: capped per hour, and never out of what the engine owes for its nodes. There is no **Top up** button and no automatic top-up setting for it; its row shows the balance and the cycles it has drawn so far. If it runs dry anyway, fund the engine (see "Paying for an engine" below).
 
-Also on that table: **Refresh balance** (a live read, since the displayed figure is cached) and **Delete proxy** (stops and deletes the canister; its unspent cycles, less the small reserve a canister keeps to run, go back to the engine's balance).
+Also on the owner's table: **Refresh balance** (a live read, since the displayed figure is cached) and **Delete proxy** (stops and deletes the canister; its unspent cycles, less the small reserve a canister keeps to run, go back to the engine's balance).
 
 An engine may have **more than one** proxy ("Deploy another proxy"). Each has its own balance (all refilled from the same engine balance) and, for a signing app, its own key namespace.
 
@@ -708,7 +737,7 @@ The first group applies to every route. The rest are specific to how the code go
 
 ### Any route
 
-1. **Deploying to an engine without its subnet id — omitted, or guessed.** Both failures are expensive and neither announces itself. **Omitting it** is the quieter one: `subnet` on `icp_deploy` (and `--subnet` on `icp deploy`) is optional, and with no explicit value the subnet falls back to the one of the first canister already in `canister_ids`, or, on a first deploy, to **a random public application subnet**. The canisters are then ordinary billed canisters, about $4 each out of the user's cycles balance, the engine is untouched, and the tool still reports `deployed`; every later deploy of that app inherits that subnet from the mapping. **Guessing it** fails the deploy or puts the canisters on somebody else's subnet. Pass the engine's real subnet id on **every** deploy of that app: required on the first, harmless after. Read it from the engine registry (`listVisibleEngines`, or `getEngineViews` for ids you already have — both return `subnet_id`, `engine_operator_id` and `platform_domain`) or ask the user for it (console → **Settings**) — never invent one.
+1. **Deploying to an engine without its subnet id — omitted, or guessed.** Both failures are expensive and neither announces itself. **Omitting it** is the quieter one: `subnet` on `icp_deploy` (and `--subnet` on `icp deploy`) is optional, and with no explicit value the subnet falls back to the one of the first canister already in `canister_ids`, or, on a first deploy, to **a random public application subnet**. The canisters are then ordinary billed canisters, about $4 each out of the user's cycles balance, the engine is untouched, and the tool still reports `deployed`; every later deploy of that app inherits that subnet from the mapping. **Guessing it** fails the deploy or puts the canisters on somebody else's subnet. Pass the engine's real subnet id on **every** deploy of that app: required on the first, harmless after. Read it from the engine registry (`listMyEngines`, then `getEngineViews` for the ids it returns — `subnet_id`, `engine_operator_id` and `platform_domain`) or ask the user for it (console → **Settings**) — never invent one.
 
 2. **Confusing the two things called "proxy".** The **proxy canister** (Step 5) is a console-funded canister on a normal subnet that relays *chain-key services* — XRC, threshold ECDSA/Schnorr, vetKD, the Bitcoin API, EVM/SOL RPC — for the app's code at runtime. The engine-operator's **`proxy` method** (M5) is a management-call relay used to *create and install* canisters at deploy time. Neither can do the other's job: the console proxy cannot create a canister, and the operator's `proxy` relays nothing for your running code. A chain-key call routed at the engine-operator, or a deploy attempted through the console proxy canister's id, fails in ways that read like a permissions problem.
 
@@ -728,7 +757,7 @@ The first group applies to every route. The rest are specific to how the code go
 
 10. **Letting an engine app collect sign-ins before pinning a derivation origin.** Internet Identity principals are per-origin, so adding a custom domain later turns every existing user into a stranger at the new address — and the fix cannot be applied retroactively without orphaning the accounts already made under the old origin. On the first deploy of any app that uses II, set `derivationOrigin` to the address of the canister that serves the frontend, built from its canister id (`https://<frontend-canister-id>.icp.net`), even when that is currently the app's only origin. Do **not** copy the app's address (`base_url`, or `__META_BASE_URL`): it is allowed to point at a custom domain, and a custom domain is exactly what must not become the derivation origin. See the `user-sign-in` skill for the `.well-known/ii-alternative-origins` half.
 
-11. **Trying to deploy or fund the console proxy from the CLI or an API.** There is no `icp` command for it, and the console endpoints behind the buttons authenticate with a browser-session cookie from the Internet Identity login (no token auth), so an agent cannot drive them. Only the engine's owner can deploy one. Hand the user the console steps (engine → **Integrations** → **Proxy canisters** → **Deploy a proxy**) and wait for the proxy canister id. It needs no funding step: it is paid from the engine's balance. An agent *can* do the whole self-deployed-proxy path unattended, but that is a different canister with different authorization (Step 5).
+11. **Deploying the console proxy on your own initiative, or with a fresh name on each retry.** There is no `icp` subcommand for it. The console's button calls the engine registry's `createProxy`, which only the engine's owner may call, and each proxy takes 3T cycles out of the engine's balance. Hand the owner the console steps (engine → **Integrations** → **Proxy canisters** → **Deploy a proxy**) unless they tell you to deploy it for them. Then call `createProxy` signed as the owner, and retry with the same `proxy_id`: a new one pays for a second proxy (Step 5). It needs no funding step: it is paid from the engine's balance. An agent *can* do the whole self-deployed-proxy path unattended, but that is a different canister with different authorization (Step 5).
 
 12. **Deploying a self-deployed proxy onto the engine's subnet.** Reusing Step 3's `--subnet <engine-subnet-id>` puts the proxy on the `CloudEngine` subnet, where it holds 0 cycles and may not send cycle-bearing messages either, so it cannot do the one thing a proxy is for. Omit `--subnet` so it lands on a normal Application subnet.
 
@@ -738,7 +767,7 @@ The first group applies to every route. The rest are specific to how the code go
 
 15. **Confusing the balances.** "The canister is out of cycles" means something different for each: an engine canister holds 0 cycles by design and cannot be topped up, the *engine's* balance running low is fixed with **Add funds** on its Billing page, and `InsufficientCycles` from a relayed call is the *proxy's* balance (for a console proxy, which refills from the engine's balance, that again means funding the engine). Establish which one before topping anything up, and note that the engine's balance running out deletes the engine.
 
-16. **Deploying a proxy-dependent app without the proxy id.** An app that signs, derives vetKeys, reads exchange rates or calls the Bitcoin API or EVM/SOL RPC deploys fine with a placeholder, a guessed id or an id from another engine, then fails on its first proxied call (`UnauthorizedUser`, or keys and addresses that belong to someone else's proxy). Ask for the id before deploying (What You Need, item 3). If the engine has none, the owner deploys one from the console (Step 5); never stand in a self-deployed proxy for it.
+16. **Deploying a proxy-dependent app without the proxy id.** An app that signs, derives vetKeys, reads exchange rates or calls the Bitcoin API or EVM/SOL RPC deploys fine with a placeholder, a guessed id or an id from another engine, then fails on its first proxied call (`UnauthorizedUser`, or keys and addresses that belong to someone else's proxy). Look the id up with `listEngineProxyIds`, or ask for it, before deploying (What You Need, item 3). If the engine has none, the owner deploys one (Step 5); never stand in a self-deployed proxy for it.
 
 17. **Serving a custom domain from certified-assets older than 0.4.3, or dropping a file the app ships.** For each app canister with a custom domain, the engine adds the domain to `/.well-known/ic-domains` (the HTTP gateway needs it to serve the domain) and `/.well-known/ii-alternative-origins` (Internet Identity needs it to accept the domain). It writes them with certified-assets' `upload_asset`, which arrived in 0.4.3. On an older canister the console warns that the engine can't write these files, and the domain does not work. Pin `@dfinity/static-site@v0.4.3` or newer. To fix an app that is already deployed, bump the recipe and run `icp deploy -e ic`. If the sync then stops with `assets canister version mismatch`, run `icp canister install <frontend> --mode upgrade -e ic` (v0.4.x to v0.4.3 or v1.0.0 is non breaking, so the state stays), then `icp deploy -e ic` again. From v0.3.x the bump is breaking: see the `static-site` skill, pitfall 11. The engine keeps what the app ships in these files and removes only its own entries, so keep shipping any of them the app needs: a canister other apps sign in through must keep shipping its `ii-alternative-origins`. An app that ships neither can list both in a `_preserve` file at the root of `dir`. A deploy drops the engine's entries until its next pass (within 10 minutes): after deploying a canister that has domains, or one other apps sign in through, call the engine-operator's `refreshCanister` on it. For a suite whose apps sign in through one canister, see the `custom-domains` skill, Step 2.
 
