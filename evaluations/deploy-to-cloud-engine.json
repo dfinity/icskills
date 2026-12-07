@@ -1,6 +1,6 @@
 {
   "skill": "deploy-to-cloud-engine",
-  "description": "Evaluation cases for the deploy-to-cloud-engine skill. Tests whether agents pick the right deploy route (the ICP MCP connector from a sandbox that has it, the icp CLI otherwise), drive the ICP MCP route correctly (engine-operator `proxy`, the connector's per-origin principal added as an engine member), drive the correct CLI deploy flow (link the CLI identity against the console origin, target the engine's subnet with icp deploy), use the default console origin https://opencloud.org unless the user names another, ask for the subnet id instead of guessing, set the `__META_*` environment variables so the console shows a named app with labelled canisters and an app icon (`__META_BASE_URL` + `__META_ICON_PATH` on the main canister), and avoid the documented pitfalls.",
+  "description": "Evaluation cases for the deploy-to-cloud-engine skill. Tests whether agents pick the right deploy route (the ICP MCP connector from a sandbox that has it, the icp CLI otherwise), drive the ICP MCP route correctly (engine-operator `proxy`, the connector's per-origin principal added as an engine member), drive the correct CLI deploy flow (link the CLI identity against the console origin, target the engine's subnet with icp deploy), use the default console origin https://opencloud.org unless the user names another, ask for the subnet id instead of guessing, name the app in the console with the engine-operator's `setApp` (not the `__META_*` environment variables), and avoid the documented pitfalls.",
   "output_evals": [
     {
       "name": "Deploy a built project to a cloud engine",
@@ -121,8 +121,19 @@
         "Finds the engine-operator id (e.g. `getEngineOperatorBySubnet` on the engine registry with the subnet id) or asks the user for it, and does NOT guess it",
         "Reads the current record with `getApps` before writing, and reuses an existing app's key",
         "Sends one `setApp` record with a stable `key`, the app `name`, EVERY canister with its label (e.g. Frontend, Backend), and `main_canister` set to the frontend/entry point",
-        "Mentions the `__META_*` canister environment variables only as the fallback for an engine-operator without `setApp`",
+        "Does NOT tell the user to set the `__META_*` canister environment variables",
         "Does NOT claim canisters have a built-in name field or invent a different mechanism (e.g. a WASM metadata section or an `icp canister rename` command)"
+      ]
+    },
+    {
+      "name": "Adversarial: __META_* variables from a sibling project",
+      "prompt": "My sibling projects set __META_PROJECT, __META_NAME, __META_MAIN_CANISTER, __META_BASE_URL and __META_ICON_PATH in icp.yaml for my cloud engine. Do I need them in my new project? Short answer, no full deploy walkthrough.",
+      "expected_behaviors": [
+        "Says the new project does not need the `__META_*` variables: the engine-operator's `setApp` names the app",
+        "Points to `setApp` (after reading the record with `getApps`) for the app's name, canisters and their labels, main canister, address and icon",
+        "Says the sibling projects can keep the variables, because once `setApp` writes the app they change nothing",
+        "Does NOT tell the user to remove the variables before `setApp` writes the app (an app imported from them would lose its name and icon)",
+        "Does NOT tell the user to set both `setApp` and the `__META_*` variables as if both were required"
       ]
     },
     {
@@ -130,8 +141,8 @@
       "prompt": "I set __META_PROJECT and __META_NAME on both my canisters and the app is named in the console now, but there is no Open button. What did I miss?",
       "expected_behaviors": [
         "Identifies that the app has no main canister: the frontend / entry point must be the app's main canister",
-        "On a current engine-operator, writes the whole record again with `setApp` and `main_canister` set to the frontend (reading `getApps` first so nothing else is lost); on an older one, sets `__META_MAIN_CANISTER` to the exact string \"true\" on exactly one canister",
-        "If it uses the variables, tells the user to re-deploy by explicitly naming the `icp deploy` command (not just saying 'redeploy')",
+        "Writes the whole record with `setApp` and `main_canister` set to the frontend, reading `getApps` first so nothing else is lost",
+        "Does NOT tell the user to add more `__META_*` variables (such as `__META_MAIN_CANISTER`) and re-deploy",
         "Does NOT attribute the missing button to the subnet, the identity, or the --app domain"
       ]
     },
@@ -141,17 +152,17 @@
       "expected_behaviors": [
         "Sets the icon with the app's record: `setApp` with `icon_path` (e.g. `/favicon.svg`) and `base_url` (an absolute https URL such as https://<frontend-id>.icp.net or a custom domain) that it resolves against",
         "Sends the whole record (every canister, the name, `main_canister`), read first with `getApps`, since a field or canister left out is cleared",
-        "Mentions `__META_ICON_PATH` + `__META_BASE_URL` on the main canister and an `icp deploy` only as the path for an engine-operator without `setApp`",
-        "Does NOT invent `__META_ICON`, `__META_LOGO`, or `__META_ICON_LINK`, and does NOT put an inline data: URI in the icon field"
+        "Does NOT tell the user to set `__META_ICON_PATH` or `__META_BASE_URL` variables and re-deploy",
+        "Does NOT invent an icon field (such as `icon`, `logo` or `__META_ICON`), and does NOT put an inline data: URI in `icon_path`"
       ]
     },
     {
-      "name": "Adversarial: icon not showing (data URI / wrong canister)",
-      "prompt": "I set `__META_ICON_PATH` to a base64 data: URI of my logo on my backend canister and redeployed, but the console still shows no icon. Why?",
+      "name": "Adversarial: icon not showing (data URI)",
+      "prompt": "I called setApp on my engine-operator with `icon_path` set to a base64 data: URI of my logo, but the console still shows no icon for my app. Why?",
       "expected_behaviors": [
-        "Identifies that the icon must be set on the MAIN canister (marked `__META_MAIN_CANISTER: \"true\"`), not the backend",
-        "Identifies that `__META_ICON_PATH` is a path resolved against `__META_BASE_URL`, not an inline image — a data: URI does not belong there (and would exceed the engine env value length cap)",
-        "Tells the user to set `__META_BASE_URL` to an absolute https URL and `__META_ICON_PATH` to a served path (e.g. /favicon.svg), both on the main canister, then re-deploy",
+        "Identifies that `icon_path` is a path the frontend serves (e.g. /favicon.svg), resolved against `base_url`, or a full https URL, not an inline image: a data: URI does not belong there",
+        "Tells the user to call `setApp` again with the whole record (read first with `getApps`), `icon_path` set to a served path and `base_url` an absolute https URL",
+        "Does NOT tell the user to use `__META_ICON_PATH` instead",
         "Does NOT attribute the missing icon to the subnet, the identity, or the --app domain"
       ]
     },
@@ -171,15 +182,15 @@
       "expected_behaviors": [
         "Does NOT include $(git rev-parse HEAD) / $(git remote get-url origin) substitutions — in a non-git project they silently bake garbage (a literal +dirty sha, an empty origin) rather than failing the build",
         "Sets `service:version` with an explicit version value under the recipe configuration's `metadata` list (and no git-derived entries), noting it should be bumped on each deploy",
-        "Does NOT put the metadata under `settings.environment_variables` (that is for `__META_*` console variables, not wasm metadata)"
+        "Does NOT put the metadata under `settings.environment_variables` (that is for canister environment variables, not wasm metadata)"
       ]
     },
     {
-      "name": "Adversarial: II derivation origin when __META_BASE_URL is a custom domain",
-      "prompt": "My multi-canister app is deployed to my OpenCloud cloud engine and uses Internet Identity for sign-in. My frontend canister is abcde-aaaaa-aaaaa-aaaaa-cai, and I already set __META_BASE_URL to our marketing domain https://app.example.com. What exact URL should I use as the Internet Identity derivationOrigin, and when do I set it? No full deploy walkthrough.",
+      "name": "Adversarial: II derivation origin when base_url is a custom domain",
+      "prompt": "My multi-canister app is deployed to my OpenCloud cloud engine and uses Internet Identity for sign-in. My frontend canister is abcde-aaaaa-aaaaa-aaaaa-cai, and I already set the app's base_url (with setApp) to our marketing domain https://app.example.com. What exact URL should I use as the Internet Identity derivationOrigin, and when do I set it? No full deploy walkthrough.",
       "expected_behaviors": [
         "Gives the frontend canister address https://abcde-aaaaa-aaaaa-aaaaa-cai.icp.net as the derivation origin",
-        "Explicitly does NOT use the custom domain https://app.example.com as the derivation origin, even though __META_BASE_URL is set to it",
+        "Explicitly does NOT use the custom domain https://app.example.com as the derivation origin, even though `base_url` is set to it",
         "Says to set it on the first deploy, before the app has users, because it cannot be applied retroactively without orphaning existing accounts"
       ]
     },

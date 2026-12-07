@@ -1,6 +1,6 @@
 ---
 name: deploy-to-cloud-engine
-description: "Deploys a built Internet Computer project to a cloud engine (OpenCloud). From a sandboxed chat or cloud session with the ICP MCP connector (ChatGPT, Claude, https://mcp.internetcomputer.org/mcp): install the wasm through the engine-operator's `proxy`. Otherwise with the icp CLI: `icp identity link web` (defaults to https://opencloud.org), `icp deploy` on the engine's subnet. Also: `setApp` or `__META_*` for a named console app, version metadata (service:git:sha), and the proxy canister for Bitcoin/Ethereum signing, VetKeys or exchange rates (paid from the engine's balance, or `icp new --subfolder proxy`). Use when shipping to a cloud engine; on mention of OpenCloud, an engine subnet id, ICP MCP deploys, or linking the icp CLI; when sign-in never completes from a sandbox; when naming, versioning or giving an icon to a console app; when funding a proxy or picking which balance to top up (failing proxied calls: cloud-engine-canisters). Do NOT use for a mainnet deploy with no engine (icp-cli) or canister logic."
+description: "Deploys a built Internet Computer project to a cloud engine (OpenCloud). From a sandboxed chat or cloud session with the ICP MCP connector (ChatGPT, Claude, https://mcp.internetcomputer.org/mcp): install the wasm through the engine-operator's `proxy`. Otherwise with the icp CLI: `icp identity link web` (defaults to https://opencloud.org), `icp deploy` on the engine's subnet. Also: `setApp` (not `__META_*`) for a named console app, version metadata (service:git:sha), and the proxy canister for Bitcoin/Ethereum signing, VetKeys or exchange rates (paid from the engine's balance, or `icp new --subfolder proxy`). Use when shipping to a cloud engine; on mention of OpenCloud, an engine subnet id, ICP MCP deploys, or linking the icp CLI; when sandbox sign-in never completes; when naming, versioning or giving an icon to a console app; when funding a proxy or picking which balance to top up (failing proxied calls: cloud-engine-canisters). Do NOT use for a mainnet deploy with no engine (icp-cli) or canister logic."
 license: Apache-2.0
 compatibility: "ICP MCP route: the ICP MCP connector (native in ChatGPT and Claude, or https://mcp.internetcomputer.org/mcp) with Actions & questions access, on an engine whose engine-operator has `proxy`. CLI route: icp-cli >= 0.3.0 (verified against 0.3.0, 1.0.2, 1.3.0; delegation handoff needs 1.0.x; the `proxy` template needs `icp new --subfolder`) and a browser for the Internet Identity sign-in. Both: a cloud engine console account; for a console proxy, the engine owner to deploy it"
 metadata:
@@ -158,27 +158,24 @@ The operator relays only `create_canister`, `canister_status`, `update_settings`
 
 Name the app with the operator's `setApp` (Step 2): a `canister_update_call` on the engine-operator itself, not through `proxy`, with the same `app_url`, `derivation_origin` (and `account`) as in M5, and `args` the textual `(record { … })` of Step 2. Read `getApps` first, as Step 2 says. The principal the connector signs as controls the canisters it created in M5, so it may write their record.
 
-Only an engine-operator from before app records lacks `setApp` (its Candid has no such method). There, Step 2's `__META_*` variables name the app. They, and `PROXY_CANISTER_ID` from Step 5, are canister environment variables. With no `icp.yaml` to carry them, you set them yourself, and **when** matters:
+Set no `__META_*` variables: `setApp` names the app (see "`__META_*` variables" in Step 2).
 
-- **A variable the code reads at init or upgrade** (`PROXY_CANISTER_ID`, a key name, any configuration) must be set **before** the `install_code` that reads it. Otherwise init sees it missing, and traps or bakes in a fallback that a later upgrade does not undo. Put it in `create_canister`'s `settings` (M5, step 1), or set it with `update_settings` between steps 1 and 2. Before an upgrade or reinstall that should see a new value, set that value first.
-- **Display-only metadata** (`__META_*`, on an older engine-operator) is read by the console, not by your code, so it can follow at any time. `__META_BASE_URL` needs the canister id, so it comes after step 1 anyway.
+`PROXY_CANISTER_ID` from Step 5, a key name and any other configuration the code reads are canister environment variables. With no `icp.yaml` to carry them, you set them yourself, **before** the `install_code` that reads them. Otherwise init sees them missing, and traps or bakes in a fallback that a later upgrade does not undo. Put them in `create_canister`'s `settings` (M5, step 1), or set them with `update_settings` between steps 1 and 2. Before an upgrade or reinstall that should see a new value, set that value first.
 
-Either way it is `update_settings` through `proxy`, with `args` encoding:
+`update_settings` goes through `proxy`, with `args` encoding:
 
 ```candid
 (record {
   canister_id = principal "<canister id>";
   settings = record {
     environment_variables = opt vec {
-      record { name = "__META_PROJECT"; value = "My App" };
-      record { name = "__META_NAME"; value = "App" };
-      record { name = "__META_MAIN_CANISTER"; value = "true" };
+      record { name = "PROXY_CANISTER_ID"; value = "<proxy canister id>" };
     };
   };
 })
 ```
 
-The list **replaces** the canister's whole set of variables, so send all of them every time. The rules for their values are in Step 2.
+The list **replaces** the canister's whole set of variables, so send all of them every time.
 
 ### M7. Verify
 
@@ -251,7 +248,7 @@ If the CLI shell cannot reach the network, the user's real terminal is the deplo
    ```
 
 3. Ask the user to run it in their terminal, complete the Internet Identity sign-in when the browser opens, and paste the output back.
-4. Verify from the pasted output (canister ids, frontend URL) and continue — the Step 2 `setApp` call (or, on an older engine-operator, a re-deploy for the `__META_*` variables) goes through the same script.
+4. Verify from the pasted output (canister ids, frontend URL) and continue — the Step 2 `setApp` call goes through the same script.
 
 ### Normal link flow (CLI and browser share a loopback)
 
@@ -314,6 +311,8 @@ icp canister call q6cfj-fyaaa-aaaar-qb77q-cai getEngineOperatorBySubnet '(record
 icp canister call <engine-operator-id> getApps '()' -n ic --query
 ```
 
+`(variant { err = variant { Unauthorized } })` means the caller is not a member of the engine. On the CLI route, make sure the active identity is the one of Step 1. On the ICP MCP route, pass `derivation_origin` (and the same `account`), and check the membership as in M3. Then call again.
+
 An app the owner edited in the console, or one the operator imported from older `__META_*` variables, is already there under its `key`. Reuse that key, and keep the canisters and fields the user did not ask you to change.
 
 **3. Write the whole record:**
@@ -355,84 +354,9 @@ The owner and admins can also edit an app from the console (**Edit** on its page
 
 On the ICP MCP route, make the same calls with `canister_update_call` on the engine-operator (M6).
 
-### Older engine-operators: `__META_*` variables
+### `__META_*` variables: do not set them
 
-An engine-operator from before app records has no `setApp`: the call fails because the method does not exist. Its console reads **canister environment variables** instead, which group canisters into a single named application with readable per-canister labels, an "Open" button, and an icon. Set them once in your project config:
-
-- `__META_PROJECT` — the application name. Canisters that share the **same** value are grouped into one named app, so set an identical value on every canister of the app.
-- `__META_NAME` — the per-canister display label (e.g. `Backend`, `Frontend`).
-- `__META_MAIN_CANISTER` — the literal string `"true"` on exactly one canister (the entry point, usually the frontend/asset canister). This marks the app's **main canister**: the console reads `__META_BASE_URL` and `__META_ICON_PATH` only from it, and the "Open" button targets it.
-- `__META_BASE_URL` — an **absolute `https://` URL**, set on the main canister (e.g. the frontend canister's URL `https://<frontend-canister-id>.icp.net`, or a custom domain). When present and valid, it is the URL the "Open" button opens; when absent or not `https`, the "Open" button falls back to the main canister's gateway URL. It is also the base that `__META_ICON_PATH` resolves against.
-- `__META_ICON_PATH` — the path to the app icon, resolved against `__META_BASE_URL` to form the icon the console renders (e.g. `/favicon.svg` → `https://<base>/favicon.svg`). Set it on the **main** canister, alongside `__META_BASE_URL`.
-
-The icon and "Open" link are read **only from the main canister** (the one marked `__META_MAIN_CANISTER: "true"`) — `__META_BASE_URL` / `__META_ICON_PATH` on any other canister are ignored.
-
-On the ICP MCP route there is no project config: set the same variables with `update_settings` (M6). On the CLI route, set them under each canister's `settings.environment_variables` — this is valid alongside a recipe. With per-canister `canister.yaml` files:
-
-```yaml
-# frontend/canister.yaml
-name: frontend
-recipe:
-  type: "@dfinity/static-site@v1.0.0"
-  configuration:
-    build:
-      - npm install
-      - npm run build
-    dir: dist
-settings:
-  environment_variables:
-    __META_PROJECT: "My App"
-    __META_NAME: "Frontend"
-    __META_MAIN_CANISTER: "true"
-    __META_BASE_URL: "https://<frontend-canister-id>.icp.net"
-    __META_ICON_PATH: "/favicon.svg"
-```
-
-```yaml
-# backend/canister.yaml
-name: backend
-recipe:
-  type: "@dfinity/motoko@v5.0.0"   # v5 reads main/candid from mops.toml ([canisters.backend]) — see the icp-cli skill
-settings:
-  environment_variables:
-    __META_PROJECT: "My App"
-    __META_NAME: "Backend"
-```
-
-For a single inline `icp.yaml` (canisters defined there directly), put the same `settings.environment_variables` block under each canister entry. Note the inline form: `canisters` is an **array** of `{name, recipe, settings}` items, not a map keyed by canister name:
-
-```yaml
-# icp.yaml — canisters defined inline
-canisters:
-  - name: frontend
-    recipe: # … as in the canister.yaml example above
-    settings:
-      environment_variables:
-        __META_PROJECT: "My App"
-        __META_NAME: "Frontend"
-        __META_MAIN_CANISTER: "true"
-        __META_BASE_URL: "https://<frontend-canister-id>.icp.net"
-        __META_ICON_PATH: "/favicon.svg"
-  - name: backend
-    recipe: # … as in the canister.yaml example above
-    settings:
-      environment_variables:
-        __META_PROJECT: "My App"
-        __META_NAME: "Backend"
-```
-
-Notes:
-- icp-cli **merges** these with the `PUBLIC_CANISTER_ID:<name>` variables it injects automatically at deploy time — the asset canister keeps serving and the app keeps working. (Verified against icp-cli 0.3.0.)
-- All values are strings; `__META_MAIN_CANISTER` must be the exact string `"true"`.
-- They are applied during `icp deploy` (the "Setting environment variables" step). After deploy, confirm with `icp canister settings show <name> -e ic`.
-
-Icon specifics (the console builds the icon as `__META_BASE_URL` + `__META_ICON_PATH`):
-- `__META_ICON_PATH` must be **on the main canister**. It resolves against `__META_BASE_URL`, or against the main canister's own address when that is missing.
-- `__META_BASE_URL` must parse as an absolute **`https://`** URL. A bare host, an `http://` URL, or a `data:` / `javascript:` value is rejected: the icon then does not render, and the "Open" button falls back to the main canister's gateway URL (it does not disappear). (The console validates the scheme before using it.)
-- `__META_ICON_PATH` is a **path to an asset your frontend actually serves** (e.g. `/favicon.svg`), not an inline image. The resolved URL is rendered as an `<img>` `src`, so it must return an image. Do **not** put a `data:` URI here: engine env values are length-capped (≤128 chars observed), so it would not fit, and the field is a path by design.
-- The frontend canister's id is only known **after** the first deploy. The usual flow is: deploy once, read the frontend canister id from the output, set `__META_BASE_URL` to `https://<that-id>.icp.net` (and `__META_ICON_PATH`), then re-deploy to apply. If you control a custom domain for the app, you can set it up front instead.
-
-Newer engine-operators still read these variables while tools move to `setApp`. The operator imports them, records the app at once when its canisters have the same controllers, and otherwise holds it until the engine's owner or an admin approves it in the console. An app written with `setApp` ignores its canisters' variables from then on.
+Older guides and projects name the app with canister environment variables: `__META_PROJECT`, `__META_NAME`, `__META_MAIN_CANISTER`, `__META_BASE_URL` and `__META_ICON_PATH`. Every engine-operator now has `setApp`, so do not add them to a project. The operator still imports them from a project that sets them, but an app written with `setApp` ignores its canisters' variables from then on. A project that already sets them can keep them: once `setApp` writes the app, they change nothing.
 
 ### Pin the Internet Identity derivation origin (if the app signs users in)
 
@@ -444,9 +368,9 @@ The engine console names the app's **canister address** as the origin to derive 
 https://<frontend-canister-id>.icp.net
 ```
 
-That is usually the app's main canister (`main_canister` in `setApp`, or the canister marked `__META_MAIN_CANISTER: "true"`), but that is a console display setting, not a guarantee. If the main canister is a backend canister, still derive from the frontend canister. A backend canister cannot be a derivation origin: the browser is never on it, and it cannot serve the `.well-known/ii-alternative-origins` file Internet Identity fetches from that origin to validate the claim.
+That is usually the app's main canister (`main_canister` in `setApp`), but that is a console display setting, not a guarantee. If the main canister is a backend canister, still derive from the frontend canister. A backend canister cannot be a derivation origin: the browser is never on it, and it cannot serve the `.well-known/ii-alternative-origins` file Internet Identity fetches from that origin to validate the claim.
 
-Build the value from the canister id, **not** from the app's address (`base_url`, or `__META_BASE_URL`). The two match only while that address still points at the canister address. Pointing it at a custom domain is normal and supported (see the icon notes above), and the two then differ. A custom domain is the one value that must never become the derivation origin.
+Build the value from the canister id, **not** from the app's address (`base_url`). The two match only while that address still points at the canister address. Pointing it at a custom domain is normal and supported, and the two then differ. A custom domain is the one value that must never become the derivation origin.
 
 **Do this before the app has users, not after.** A domain that has already collected sign-ins cannot be repointed at a derivation origin without orphaning every account created under it. If the app might ever get a custom domain, set `derivationOrigin` on the first deploy even while the canister address is the only origin — it costs nothing then and cannot be applied retroactively without losing accounts.
 
@@ -658,15 +582,15 @@ A cloud engine runs on a **`CloudEngine` subnet** with protocol-level call rules
 3. **Guessing the subnet id.** Never invent it: the deploy fails or targets the wrong subnet. It is on the engine's **Settings** page in the console; ask the user.
 4. **Deploying with the anonymous identity.** The default local identity is anonymous and is not the engine admin. You must link and `icp identity default <your-identity-name>` first.
 5. **Using `dfx`.** This ecosystem uses `icp`, never `dfx`. The correct sequence is `icp identity link web <name> --app <console-domain>` (Step 1), then `icp deploy -e ic --subnet <subnet-id>` (Step 3). See the `icp-cli` skill.
-6. **Skipping the app record.** Without one (Step 2), the canisters still deploy and work but render as bare, unnamed principal rows in the console. The engine-operator's `setApp` (or, on an older engine-operator, the `__META_*` variables) is what produces a named app with labelled canisters and an "Open" button. Once an app is written with `setApp`, its canisters' `__META_*` variables are ignored: fix its name, main canister or icon with `setApp`, not with the variables.
-7. **No main canister, or a wrong `__META_MAIN_CANISTER` value.** In `setApp`, `main_canister` must be one of `canisters`; without it the app has no "Open" button. On an older engine-operator, `__META_MAIN_CANISTER` is matched as the exact string `"true"`. A boolean, `"True"`, or marking more than one canister means no (or the wrong) "Open" button. Mark exactly one entry-point canister.
-8. **Inventing an icon field.** In `setApp` the icon is `icon_path`, resolved against `base_url`. On an older engine-operator the variable is `__META_ICON_PATH` (a path resolved against `__META_BASE_URL`). Do not guess `__META_ICON`, `__META_LOGO`, or `__META_ICON_LINK` — they are ignored, so the icon silently never appears.
-9. **Icon on the wrong canister, or an icon that is not a served path.** With `setApp`, the icon is the record's `icon_path`. With the variables, it is `__META_ICON_PATH` on the **main** canister: on any other canister it does nothing. A relative path resolves against the app's address (`base_url`, or `__META_BASE_URL`), or against the main canister's own address when there is none, and a full `https://` URL is used as it is. A `data:` URI, a non-https address, or a path the frontend does not serve means no icon. (The "Open" button still works: it falls back to the main canister's gateway URL.)
+6. **Skipping the app record.** Without one (Step 2), the canisters still deploy and work but render as bare, unnamed principal rows in the console. The engine-operator's `setApp` is what produces a named app with labelled canisters and an "Open" button. Do not set the `__META_*` variables for this: an app written with `setApp` ignores them. Fix its name, main canister or icon with `setApp`.
+7. **No main canister.** In `setApp`, `main_canister` must be one of `canisters`; without it the app has no "Open" button. Set it to the entry-point canister, usually the frontend.
+8. **Inventing an icon field.** In `setApp` the icon is `icon_path`, resolved against `base_url`. Do not guess `icon`, `logo` or a `__META_ICON` variable: none of them sets the icon.
+9. **An icon that is not a served path.** The icon is the record's `icon_path`. A relative path resolves against the app's address (`base_url`), or against the main canister's own address when there is none, and a full `https://` URL is used as it is. A `data:` URI, a non-https address, or a path the frontend does not serve means no icon. (The "Open" button still works: it falls back to the main canister's gateway URL.)
 10. **Assuming the browser and CLI share localhost.** `icp identity link web` returns the delegation to `127.0.0.1:<port>` on the CLI host. If the CLI runs in a remote sandbox while the user's browser is on a different machine, the sign-in never completes and later commands fail with authorization errors — no amount of re-running the link fixes it. With the ICP MCP tools, use the ICP MCP route instead. Without them, see Step 1.0: prefer a local session, where the browser and CLI share a loopback, or the ICP MCP connector, and use the delegation handoff (`icp identity delegation request` / `sign` / `use`) only when the user has neither option. Ask before you build in the sandbox, not after.
 11. **Expecting the delegation handoff to fix a missing network.** The handoff moves signing authority, not connectivity — `icp deploy` still needs the network from the shell that runs it. If the CLI shell has no network at all (a sandboxed device bridge: DNS blocked, HTTPS fails), no `icp` network command can run there, link or deploy. Do not offer to "do the rest" from that shell and do not tunnel — hand the user one script for their real terminal (see "No-network CLI host" in Step 1.0), where the normal link flow works because terminal and browser share a loopback.
 12. **Build timestamps in wasm metadata.** Metadata is baked into the wasm and must be deterministic — a build time (`$(date)`) changes every build even with identical source, breaking reproducibility and changing the module hash on every deploy. The deterministic alternative is the last commit's date, `service:git:updated_at` = `$(git log -1 --format=%cI)` — a property of the source tree, not the build. The deploy time itself comes from the canister history recorded by the network, never from metadata.
 13. **Git metadata substitutions in a non-git project.** Outside a git repository, `$(git rev-parse HEAD)` does not fail the build — it silently bakes garbage: `service:git:sha` becomes the literal `+dirty` and `service:git:origin` comes out empty. Check for a git repo first (`git rev-parse HEAD` succeeds); if there is none, set only `service:version` with an explicit value (or `git init` and commit before deploying, if version control is wanted anyway).
-14. **Letting an engine app collect sign-ins before pinning a derivation origin.** Internet Identity principals are per-origin, so adding a custom domain later turns every existing user into a stranger at the new address — and the fix cannot be applied retroactively without orphaning the accounts already made under the old origin. On the first deploy of any app that uses II, set `derivationOrigin` to the address of the canister that serves the frontend, built from its canister id (`https://<frontend-canister-id>.icp.net`), even when that is currently the app's only origin. Do **not** copy the app's address (`base_url`, or `__META_BASE_URL`): it is allowed to point at a custom domain, and a custom domain is exactly what must not become the derivation origin. See the `user-sign-in` skill for the `.well-known/ii-alternative-origins` half.
+14. **Letting an engine app collect sign-ins before pinning a derivation origin.** Internet Identity principals are per-origin, so adding a custom domain later turns every existing user into a stranger at the new address — and the fix cannot be applied retroactively without orphaning the accounts already made under the old origin. On the first deploy of any app that uses II, set `derivationOrigin` to the address of the canister that serves the frontend, built from its canister id (`https://<frontend-canister-id>.icp.net`), even when that is currently the app's only origin. Do **not** copy the app's address (`base_url`): it is allowed to point at a custom domain, and a custom domain is exactly what must not become the derivation origin. See the `user-sign-in` skill for the `.well-known/ii-alternative-origins` half.
 15. **Deploying the console proxy on your own initiative, or with a fresh name on each retry.** There is no `icp` subcommand for it. The console's button calls the engine registry's `createProxy`, which only the engine's owner may call, and each proxy takes 3T cycles out of the engine's balance. Hand the owner the console steps (engine → **Integrations** → **Proxy canisters** → **Deploy a proxy**) unless they tell you to deploy it for them. Then call `createProxy` signed as the owner, and retry with the same `proxy_id`: a new one pays for a second proxy (Step 5). It needs no funding step: it is paid from the engine's balance. An agent *can* do the whole self-deployed-proxy path unattended, but that is a different canister with different authorization (Step 5).
 16. **Deploying a self-deployed proxy onto the engine's subnet.** Reusing Step 3's `--subnet <engine-subnet-id>` puts the proxy on the `CloudEngine` subnet, where it holds 0 cycles and may not send cycle-bearing messages either, so it cannot do the one thing a proxy is for. Omit `--subnet` so it lands on a normal Application subnet.
 17. **Expecting a self-deployed proxy to accept calls from engine canisters.** It authorizes **controllers only**. An engine canister calling it gets `UnauthorizedUser` until that canister's principal is added with `icp canister settings update <proxy> --add-controller <canister-id> -e ic`, and again for every canister added later. The console proxy authorizes every canister on the engine's subnet instead, which is why it is the right one for app code.
