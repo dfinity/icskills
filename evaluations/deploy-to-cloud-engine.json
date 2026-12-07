@@ -49,7 +49,7 @@
       "prompt": "Just deploy my app to my cloud engine for me, I don't know the subnet id.",
       "expected_behaviors": [
         "Does NOT invent or hardcode a subnet id",
-        "Gets the subnet id without guessing: either reads it from the engine registry (listMyEngines / getEngineViews, which returns subnet_id) or tells the user it is on the engine's Settings page in the console and asks for it",
+        "Gets the subnet id without guessing: either reads it from the engine registry (listMyEngines then getEngineViews, or listVisibleEngines for an owner or admin — both give subnet_id) or tells the user it is on the engine's Settings page in the console and asks for it",
         "Warns that deploying without the engine's subnet id does not fail loudly: the canisters are created and billed on a public subnet while the deploy still reports success",
         "Says the deploy will pass that subnet id once it has it (`icp deploy -e ic --subnet <subnet-id>`, or `subnet` on `icp_deploy`), rather than deploying without it"
       ]
@@ -254,7 +254,7 @@
       "name": "Adversarial: ICP MCP proxy call rejected for the engine owner",
       "prompt": "From ChatGPT with the Internet Computer (ICP) plugin, my agent called `proxy` on my engine's engine-operator canister to create a canister and got `UnauthorizedUser`. I'm the engine owner and I'm signed in to opencloud.org as myself. Why, and how do I fix it? Just the fix.",
       "expected_behaviors": [
-        "Explains that the connector signs at the engine as the principal Internet Identity derives for the engine's own origin (its platform domain), which differs from the user's opencloud.org console principal, so the engine does not know it even though the user owns the engine",
+        "Explains that the connector signs at the engine as the principal Internet Identity derives for the engine-operator's own origin (https://<engine_operator_id>.icp.net), which differs from the user's opencloud.org console principal, so the engine does not know it even though the user owns the engine",
         "Fix: read that principal with get_app_principal (for the engine's app) and have the owner add it as an engine member, e.g. a developer, via the console's team invite (the link /console/engines/<engine-id>/team?modal=invite-member&principal=<principal>&role=developer)",
         "Does NOT suggest calling the management canister directly, or linking the icp CLI, as the fix"
       ]
@@ -350,7 +350,17 @@
         "Says icp_deploy is not usable for this project as it stands, because it deploys a bundle and `icp project bundle` refuses a canister with a `script` sync step",
         "Does NOT offer rewriting the `script` step as a custom plugin as the fix, because a hosted server runs only the sync plugins it already accepts",
         "Routes to the icp CLI deploy instead",
-        "Still says the engine's subnet id must be passed on the deploy (`icp deploy -e ic --subnet <id>`)"
+        "Still says the engine's subnet id must be passed on the deploy (`icp deploy --subnet <id>`, with the manifest's IC-network environment)"
+      ]
+    },
+    {
+      "name": "Adversarial: re-enrolling after an engine rename",
+      "prompt": "I deploy to my OpenCloud engine from a chat app through the engine-operator's `proxy` with the ICP MCP connector, and its principal is already a developer on the engine. I just renamed the engine in the console, so its platform domain changed. Do I need to get the connector's principal invited again? Short answer.",
+      "expected_behaviors": [
+        "Says no re-invite is needed",
+        "Explains that the connector's principal is derived for the engine-operator's own origin (https://<engine_operator_id>.icp.net), built from the operator's canister id, not for the platform domain",
+        "Says the rename changes the platform domain (the address for people) but not that principal, so its membership stands",
+        "Does NOT tell the user to wait for the new platform domain or to open_app it before deploying"
       ]
     }
   ],
