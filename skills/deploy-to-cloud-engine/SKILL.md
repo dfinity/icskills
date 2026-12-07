@@ -561,7 +561,7 @@ Read the answer:
 
 - **`ok` with records `{ proxy_id = "…"; canister_id = principal "…" }`**: each is installed and relays for the engine's canisters, and its `canister_id` is the id to wire into the app (below). If there is exactly one, use it and tell the user which id you took.
 - **Several, and the app signs or derives keys**: ask the user which one the app is to use, since every derived key follows that choice. Never pick one for them. For other targets any of them relays the same calls: take one and name it.
-- **`ok = vec {}`**: the engine has no proxy to use yet, or one is still being deployed. The owner deploys one (below).
+- **`ok = vec {}`**: no proxy is installed yet, but one may still be deploying, and another deploy takes another 3T cycles from the engine's balance. Signed as the owner, query `listProxies` with the same argument: a `Creating` or `Created` proxy is a deploy under way, so query again shortly. Signed as anyone else, ask the user whether a deploy is under way and wait for it. Only when none is does the owner deploy one (below).
 - **`err = variant { Unauthorized }`** or **`NotFound`**: you are not signed as someone on the engine (for example, signed for another origin), or the engine id is wrong. Ask the user for the id (What You Need, item 3).
 - **An error that the canister has no query method `listEngineProxyIds`**: the registry predates it. Its `listProxies` query, same argument and route, answers the engine's **owner** only; anyone else gets `Unauthorized` (ask the user, as above). Use a proxy whose `state` is `Ready = record { canister_id = principal "…" }`; `Creating` or `Created` is a deploy still under way, so query again shortly.
 
