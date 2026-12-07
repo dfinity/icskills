@@ -43,6 +43,8 @@
     {"q": "security audit", "expect": "canister-audit", "within": 2},
     {"q": "inter-canister call", "expect": "multi-canister", "within": 1},
     {"q": "opencloud deploy", "expect": "deploy-to-cloud-engine", "within": 1},
+    {"q": "icp_deploy", "expect": "deploy-to-cloud-engine", "within": 1},
+    {"q": "deploy to my engine without the CLI", "expect": "deploy-to-cloud-engine", "within": 1},
     {"q": "candid interface", "expect": "canhelp", "within": 2},
     {"q": "user email address", "expect": "user-attributes", "within": 2},
     {"q": "custm domian", "expect": "custom-domains", "within": 1},
