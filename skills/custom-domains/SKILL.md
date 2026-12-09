@@ -88,7 +88,10 @@ www.example.com
 icp canister call <engine-operator-id> addCanisterDomain '(record { canister_id = opt principal "<frontend-canister-id>"; domain = opt "app.example.com" })' -n ic
 ```
 
-The engine then sends the new config to every canister of the app, or of its suite (`on_config_update`), and the frontend writes the domain into its own `/.well-known/ic-domains` and `/.well-known/ii-alternative-origins`, with no redeploy. This needs certified-assets v1.1.0-beta.2 or later (pitfall 10). `getCanisterRegistry` on the operator lists each canister's domains and its `config.status` (`applied` once the canister took the latest config).
+The engine then sends the new config to every canister of the app, or of its suite (`on_config_update`), and the frontend writes the domain into its own `/.well-known/ic-domains`, with no redeploy. Where the domain goes in `/.well-known/ii-alternative-origins` depends on the app:
+
+- **An app in no suite:** the frontend lists its own domains in its own `ii-alternative-origins`.
+- **An app in a suite with a sign-in app:** only the sign-in canister lists domains, every domain of the suite. Every other canister of the suite writes an empty `ii-alternative-origins` on purpose. An empty list there is not a failed update: do not ship, upload or edit the file to fill it. This needs certified-assets v1.1.0-beta.2 or later (pitfall 10). `getCanisterRegistry` on the operator lists each canister's domains and its `config.status` (`applied` once the canister took the latest config).
 
 Ship none of the three files the canister writes, and keep them across deploys with a `_preserve` file at the root of `dir` (with Vite, in `public/`):
 
