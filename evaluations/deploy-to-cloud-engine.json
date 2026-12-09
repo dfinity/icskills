@@ -352,6 +352,25 @@
         "Routes to the icp CLI deploy instead",
         "Still says the engine's subnet id must be passed on the deploy (`icp deploy -e ic --subnet <id>`)"
       ]
+    },
+    {
+      "name": "Suite: asset canister recipe and files for shared sign-in",
+      "prompt": "I have three apps on my OpenCloud engine and I'm about to group them with setSuite and sign_in_app so users have one identity across them. My frontends use `@dfinity/static-site@v1.0.0`. What do I change in each app's frontend canister config and build? Just the icp.yaml recipe change and the files to add, no backend code, no deploy steps.",
+      "expected_behaviors": [
+        "Says static-site v1.0.0 lacks `on_config_update`, so the frontends must move to certified-assets v1.1.0-beta.2 (or later)",
+        "Points the recipe at the release URL `https://github.com/dfinity/certified-assets/releases/download/v1.1.0-beta.2/recipe.hbs` with its `sha256`",
+        "Adds a `_preserve` file listing `/.well-known/ic-domains`, `/.well-known/ii-derivation-origin` and `/.well-known/ii-alternative-origins`",
+        "Says not to ship those three files in the build"
+      ]
+    },
+    {
+      "name": "Suite: derivation origin read at runtime, and frontend_origins spelling",
+      "prompt": "My apps are in an OpenCloud suite with a sign_in_app. How should the frontend get the derivationOrigin it passes to AuthClient, and what value goes in my backend's identity-attributes `frontend_origins`? Short answer, just the snippet and the value.",
+      "expected_behaviors": [
+        "Fetches `/.well-known/ii-derivation-origin` at page load and passes the trimmed value as `derivationOrigin`, instead of hard-coding it in the build",
+        "Sets `frontend_origins` to the sign-in canister's `https://<id>.icp.net` address, exactly as the file holds it",
+        "Warns that the `icp0.io` spelling of the same canister fails with `FrontendOriginMismatch`"
+      ]
     }
   ],
   "trigger_evals": {
@@ -378,7 +397,9 @@
       "I'm in the Claude mobile app with the ICP MCP connector: put this wasm on my OpenCloud engine",
       "Deploy my project to my cloud engine with the ICP MCP icp_deploy tool",
       "Which subnet argument does icp_deploy need for my OpenCloud engine?",
-      "icp_deploy says my principal isn't authorized on my engine"
+      "icp_deploy says my principal isn't authorized on my engine",
+      "Make my three apps on my engine share one sign-in",
+      "Group my engine apps in a suite with a launcher"
     ],
     "should_not_trigger": [
       "My engine canister's call fails with 'Unbounded-wait calls and calls with cycles are not allowed to CloudEngine subnets'",
