@@ -80,16 +80,22 @@ Read the derivation origin at page load, never from the build. The same code wor
 ```ts
 import { AuthClient } from "@icp-sdk/auth/client";
 
-const derivationOrigin = await fetch("/.well-known/ii-derivation-origin")
-  .then((r) => (r.ok ? r.text() : undefined))
-  .then((t) => t?.trim() || undefined)
-  .catch(() => undefined);
-const authClient = new AuthClient({ derivationOrigin });
+// Throws until the canister has written the file: never sign in without it.
+async function loadDerivationOrigin(): Promise<string> {
+  const response = await fetch("/.well-known/ii-derivation-origin", { cache: "no-store" });
+  const origin = response.ok ? (await response.text()).trim() : "";
+  if (!origin) throw new Error("the sign-in address is not configured yet");
+  return origin;
+}
+
+const authClient = new AuthClient({ derivationOrigin: await loadDerivationOrigin() });
 ```
+
+**Do not fall back to the page's own origin when the file is missing, empty or fails to load.** Signing in without the derivation origin derives the principal from the address the person happens to be on, which in a suite, or at a custom domain, is another user. Keep sign-in disabled, show that it is not available yet, and retry the load.
 
 Pass the value as written. Internet Identity gives the same principal for `icp.net`, `icp0.io` and `ic0.app`, but attributes carry the origin with the spelling the page sent.
 
-A freshly installed canister serves no `ii-derivation-origin` until the engine's first `on_config_update`. In a suite, a sign-in in that window gets another principal: wait for `applied` (below) before anyone signs in.
+A freshly installed canister serves no `ii-derivation-origin` until the engine's first `on_config_update`, so sign-in stays disabled until then: wait for `applied` (below) before the app goes live. Outside an engine, on a local replica, nothing sends the config: call `on_config_update` yourself with the canister's own entry, as the engine would.
 
 ## Backends: implement `on_config_update`
 
@@ -154,7 +160,7 @@ The `icp0.io` form of the same canister fails with `FrontendOriginMismatch`, alt
 
 ## Suites: apps that sign in together
 
-A **suite** is a group of apps on one engine that act as one product: a person signs in once and is the same person in every app. One app of the suite, the **sign-in app** (often a launcher), is the one every app signs in through, by its main canister.
+A **suite** is a group of apps on one engine that act as one product: every app derives the same principal for a person, so they are the same user in every app. One app of the suite, the **sign-in app** (often a launcher), is the one every app signs in through, by its main canister.
 
 ```bash
 icp canister call <engine-operator-id> setSuite '(record {
@@ -182,6 +188,8 @@ Steps for a suite:
 4. Wait until `getSuiteConfigs` shows `applied` for every canister, usually within seconds.
 5. Set each app's custom domain (below).
 6. Open two apps of the suite and sign in to both: the principal is the same.
+
+A shared principal is not a shared session: each app still signs the person in on its own origin. To sign in once and be signed in to the other apps too, add the shared state and per-app reauthentication the `single-sign-in` skill describes, using the sign-in canister's address as the primary origin.
 
 ## Domains
 

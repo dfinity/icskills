@@ -427,11 +427,11 @@ It answers `(variant { ok })`, or `err` with the reason.
 
 - Every asset canister on certified-assets **v1.1.0-beta.2** or later, built from the release's own recipe: `recipe.type: https://github.com/dfinity/certified-assets/releases/download/v1.1.0-beta.2/recipe.hbs` with `sha256: 821e40780f25ea9a6255f173724128e4ae030c032affa3a579abcf6b8fd5f7a4`. `@dfinity/static-site` v1.0.0, the registry's latest, lacks the method. Add a `_preserve` file for the three files.
 - Every other canister, backends included, implements `on_config_update`: it accepts the call only from the engine-operator's id and answers `Ok`, even when it has no use for the config. The engine does not make itself a controller of a backend.
-- The frontend reads `derivationOrigin` from `/.well-known/ii-derivation-origin` at page load.
+- The frontend reads `derivationOrigin` from `/.well-known/ii-derivation-origin` at page load, and keeps sign-in disabled until it has a non-empty value: falling back to the page's own origin signs the person in as another user.
 
 `references/engine-config.md` has the recipe, the Candid, a backend example and how to check each canister's state.
 
-**Suites: apps that belong together.** `setSuite` groups apps under one name in the console. Name a `sign_in_app` and the suite also signs its apps in together: a person has one principal in every app, and every canister gets the suite's config instead of its app's.
+**Suites: apps that belong together.** `setSuite` groups apps under one name in the console. Name a `sign_in_app` and the suite also gives its apps one principal per person, so they are the same user in every app (shared sessions are the `single-sign-in` skill's), and every canister gets the suite's config instead of its app's.
 
 ```bash
 icp canister call <engine-operator-id> setSuite '(record { key = opt "my-suite"; name = opt "My Suite"; apps = opt vec { "launcher"; "my-app" }; sign_in_app = opt "launcher" })' -n ic
