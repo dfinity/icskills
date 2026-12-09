@@ -371,6 +371,16 @@
         "Sets `frontend_origins` to the sign-in canister's `https://<id>.icp.net` address, exactly as the file holds it",
         "Warns that the `icp0.io` spelling of the same canister fails with `FrontendOriginMismatch`"
       ]
+    },
+    {
+      "name": "Engine config: an app in no suite still takes on_config_update",
+      "prompt": "My app on an OpenCloud engine is one frontend canister and one Motoko backend, not in any suite. The engine admin will add a custom domain later in the console. What must each canister support so the engine can configure the domain? Short answer, no deploy steps.",
+      "expected_behaviors": [
+        "Says the engine-operator sends every canister of the app its config with `on_config_update`, also outside a suite",
+        "Puts the frontend on certified-assets v1.1.0-beta.2 (or later) by its release recipe, not `@dfinity/static-site` v1.0.0",
+        "Says the backend must implement `on_config_update` too, accepting it only from the engine-operator's id, and answer `Ok`",
+        "Mentions a `_preserve` file for the well-known files the canister writes"
+      ]
     }
   ],
   "trigger_evals": {
@@ -399,7 +409,8 @@
       "Which subnet argument does icp_deploy need for my OpenCloud engine?",
       "icp_deploy says my principal isn't authorized on my engine",
       "Make my three apps on my engine share one sign-in",
-      "Group my engine apps in a suite with a launcher"
+      "Group my engine apps in a suite with a launcher",
+      "What does my engine app's backend need so the engine can update its custom domain?"
     ],
     "should_not_trigger": [
       "My engine canister's call fails with 'Unbounded-wait calls and calls with cycles are not allowed to CloudEngine subnets'",
