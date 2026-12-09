@@ -427,7 +427,7 @@ It answers `(variant { ok })`, or `err` with the reason.
 
 - Every asset canister on certified-assets **v1.1.0-beta.2** or later, built from the release's own recipe: `recipe.type: https://github.com/dfinity/certified-assets/releases/download/v1.1.0-beta.2/recipe.hbs` with `sha256: 821e40780f25ea9a6255f173724128e4ae030c032affa3a579abcf6b8fd5f7a4`. `@dfinity/static-site` v1.0.0, the registry's latest, lacks the method. Add a `_preserve` file for the three files.
 - Every other canister, backends included, implements `on_config_update`: it accepts the call only from the engine-operator's id and answers `Ok`, even when it has no use for the config. The engine does not make itself a controller of a backend.
-- The frontend reads `derivationOrigin` from `/.well-known/ii-derivation-origin` at page load, and keeps sign-in disabled until it has a non-empty value: falling back to the page's own origin signs the person in as another user.
+- The frontend reads `derivationOrigin` from `/.well-known/ii-derivation-origin` at page load, and keeps sign-in disabled until it has a non-empty value: falling back to the page's own origin signs the person in as another user. Load it and build the `AuthClient` inside an async function called from the app's startup or a lifecycle hook, never with a top-level `await` (Vite 6 and earlier reject it): copy the snippet in `references/engine-config.md`.
 
 `references/engine-config.md` has the recipe, the Candid, a backend example and how to check each canister's state.
 

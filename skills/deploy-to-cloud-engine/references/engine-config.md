@@ -88,8 +88,13 @@ async function loadDerivationOrigin(): Promise<string> {
   return origin;
 }
 
-const authClient = new AuthClient({ derivationOrigin: await loadDerivationOrigin() });
+// Call from the app's async startup or a framework lifecycle hook (onMount, useEffect).
+export async function createAuthClient(): Promise<AuthClient> {
+  return new AuthClient({ derivationOrigin: await loadDerivationOrigin() });
+}
 ```
+
+Do not `await` at the top level of a module instead: Vite 6 and earlier reject top-level `await` with their default build target, and raising `build.target` to make it compile is not the fix (`user-sign-in` skill, pitfall 3).
 
 **Do not fall back to the page's own origin when the file is missing, empty or fails to load.** Signing in without the derivation origin derives the principal from the address the person happens to be on, which in a suite, or at a custom domain, is another user. Keep sign-in disabled, show that it is not available yet, and retry the load.
 

@@ -368,6 +368,7 @@
       "prompt": "My apps are in an OpenCloud suite with a sign_in_app. How should the frontend get the derivationOrigin it passes to AuthClient, and what value goes in my backend's identity-attributes `frontend_origins`? Short answer, just the snippet and the value.",
       "expected_behaviors": [
         "Fetches `/.well-known/ii-derivation-origin` at page load and passes the trimmed value as `derivationOrigin`, instead of hard-coding it in the build",
+        "Creates the AuthClient inside an async function or lifecycle hook, not with a top-level `await` in the module",
         "Sets `frontend_origins` to the sign-in canister's `https://<id>.icp.net` address, exactly as the file holds it",
         "Warns that the `icp0.io` spelling of the same canister fails with `FrontendOriginMismatch`"
       ]
