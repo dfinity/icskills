@@ -7,30 +7,30 @@ The engine-operator configures every app on the engine the same way: it calls `o
 
 This holds for **every app**, in a suite or not: a frontend and a backend recorded with `setApp` (SKILL.md, Step 2) get their app's config. Build every app for it:
 
-1. Every asset canister runs certified-assets **v1.1.0-beta.2** or later, with a `_preserve` file (below).
+1. Every asset canister runs certified-assets **v1.1.0-beta.3** or later, with a `_preserve` file (below).
 2. Every other canister of the app, backends included, implements `on_config_update` (below). A backend with no use for the config still implements it and answers `Ok`.
 3. The frontend reads `derivationOrigin` from `/.well-known/ii-derivation-origin` at page load.
 
-A canister without `on_config_update` shows `unsupported`. For an asset canister of an app in no suite, the engine then falls back to writing its `ic-domains` and `ii-alternative-origins` itself with `upload_asset`. Do not build new apps on that fallback: `on_config_update` is the way the engine configures apps.
+A canister without `on_config_update` shows `unsupported` and gets nothing: the engine writes no file of any canister itself, so its custom domains do not work and the engine takes no new one for it. `on_config_update` is the only way the engine configures apps.
 
-## Asset canisters: certified-assets v1.1.0-beta.2
+## Asset canisters: certified-assets v1.1.0-beta.3
 
-Only certified-assets v1.1.0-beta.2 and later take `on_config_update`. `@dfinity/static-site` in the recipe registry is v1.0.0, which does not, so point at the release's own recipe. A recipe given by URL needs its `sha256`:
+The engine sends the config in the shape certified-assets v1.1.0-beta.3 and later take. `@dfinity/static-site` in the recipe registry is v1.0.0, which has no `on_config_update`, so point at the release's own recipe. A recipe given by URL needs its `sha256`:
 
 ```yaml
 # icp.yaml
 canisters:
   - name: frontend
     recipe:
-      type: https://github.com/dfinity/certified-assets/releases/download/v1.1.0-beta.2/recipe.hbs
-      sha256: 821e40780f25ea9a6255f173724128e4ae030c032affa3a579abcf6b8fd5f7a4
+      type: https://github.com/dfinity/certified-assets/releases/download/v1.1.0-beta.3/recipe.hbs
+      sha256: da46744e5eb0f30adfb308a8695c2cfb7f7ebe44774e154ecc7ad3b752e0748b
       configuration:
         dir: dist
         build:
           - npm run build
 ```
 
-Moving a deployed canister from `@dfinity/static-site` v0.4.x or v1.0.0 to this recipe is an upgrade that keeps its files. Run `icp deploy -e ic` with the engine's subnet as usual. Do not use v1.1.0-beta.1: it writes the sign-in address as `https://<id>.icp0.io`, which backends that check attributes reject (see "Backends that check attributes" below).
+Moving a deployed canister from `@dfinity/static-site` v0.4.x or v1.0.0, or from v1.1.0-beta.1 or beta.2, to this recipe is an upgrade that keeps its files. Run `icp deploy -e ic` with the engine's subnet as usual. Do not use v1.1.0-beta.1 or beta.2: their `on_config_update` takes an older config, which the engine no longer sends. Such a canister reads `unsupported`, takes no new custom domain, and the console asks its owner to update it. v1.1.0-beta.1 also writes the sign-in address as `https://<id>.icp0.io`, which backends that check attributes reject (see "Backends that check attributes" below).
 
 Keep the three written files across deploys. A deploy deletes every file the build does not ship, so list them in a `_preserve` file at the root of `dir`. With Vite, put it in `public/` so it lands in `dist/`:
 
@@ -49,19 +49,27 @@ Do not ship any of the three in the build: a shipped copy replaces what the cani
 type CanisterConfig = record {
   canister_id : principal;
   domains : vec text;
-  derivation_origin_canister : opt bool;
+  derivation_origin : opt DerivationOrigin;
   display_name : opt text;
   icon : opt text;
 };
+// The derivation origin is `https://<canister-id>.<domain>`; `null` is `icp.net`.
+type DerivationOrigin = record { domain : opt text };
+type ConfigUpdateError = record { code : ConfigUpdateErrorCode; message : text };
+type ConfigUpdateErrorCode = variant {
+  NoEntryForCanister; DuplicateCanister; InvalidDomain; DuplicateDomain;
+  MultipleDerivationOrigins; TooManyAlternativeOrigins;
+  ByProposalMode; SyncInProgress; UploadRefused;
+};
 service : {
-  on_config_update : (vec record { text; CanisterConfig }) -> (variant { Ok; Err : text });
+  on_config_update : (vec record { text; CanisterConfig }) -> (variant { Ok; Err : ConfigUpdateError });
 }
 ```
 
 Each call carries an entry for every canister that is configured together, and each canister finds its own by id:
 
-- **An app in no suite:** every canister of the app, keyed by its `name` in `setApp` (its id when it has none). No entry sets `derivation_origin_canister`, so each asset canister is its own derivation origin.
-- **An app in a suite with a sign-in app:** every canister of every app of the suite, keyed `<app key>/<canister name>`, lowercased (`crm/frontend`). The sign-in app's main canister has `derivation_origin_canister = opt true`.
+- **An app in no suite:** every canister of the app, keyed by its `name` in `setApp` (its id when it has none). No entry sets `derivation_origin`, so each asset canister is its own derivation origin.
+- **An app in a suite with a sign-in app:** every canister of every app of the suite, keyed `<app key>/<canister name>`, lowercased (`crm/frontend`). The sign-in app's main canister has `derivation_origin = opt record {}`: its `domain` is empty, so the derivation origin is its `https://<id>.icp.net`.
 
 `display_name` is the app's name and `icon` its icon as an `https://` address. `domains` are bare hostnames.
 
@@ -75,7 +83,7 @@ Each call carries an entry for every canister that is configured together, and e
 
 ## Sign in with the written derivation origin
 
-Read the derivation origin at page load, never from the build. The same code works in and out of a suite: an app in no suite reads its own address, and an app that joins a suite later follows it without a rebuild.
+Read the derivation origin at page load, never from the build. The canister writes it from the config's `derivation_origin`, so the frontend follows whatever the engine sets. The same code works in and out of a suite: an app in no suite reads its own address, and an app that joins a suite later follows it without a rebuild.
 
 ```ts
 import { AuthClient } from "@icp-sdk/auth/client";
@@ -108,7 +116,7 @@ The engine sends the config to every canister of an app, not only to asset canis
 
 - Accept the call from the engine-operator only. The engine does not make itself a controller of a backend (it joins only certified-assets canisters' controllers), so compare the caller with the operator's id, passed at install or set as a canister environment variable.
 - Keep the latest config whole: it replaces what the canister held.
-- Answer `Err` with a reason to refuse. The engine shows it as `failed`.
+- Answer in certified-assets' shape, `variant { Ok; Err : record { code; message } }`, declaring only the codes you use (`UploadRefused` for a plain refusal). The engine shows an `Err` as `failed` with its `message` (as `busy` for `SyncInProgress`, and tries again). Do not answer `variant { Ok; Err : text }`: that is the shape of certified-assets before v1.1.0-beta.3, and the engine reads such a canister as `unsupported`. A method that returns nothing, `()`, also works.
 - Read only the fields you need: Candid drops the rest.
 
 A Motoko backend that keeps the config and builds a link to its app's frontend from the frontend's current custom domain:
@@ -124,9 +132,9 @@ persistent actor class Backend(operator : Principal) {
 
   public shared ({ caller }) func on_config_update(update : [(Text, CanisterConfig)]) : async {
     #Ok;
-    #Err : Text;
+    #Err : { code : { #UploadRefused }; message : Text };
   } {
-    if (caller != operator) return #Err("only the engine-operator sends the config");
+    if (caller != operator) return #Err({ code = #UploadRefused; message = "only the engine-operator sends the config" });
     config := update;
     #Ok;
   };
@@ -183,7 +191,7 @@ icp canister call <engine-operator-id> setSuite '(record {
 - **Write the suite before you protect any of its canisters.** A suite with a protected canister takes no new app and no new sign-in app.
 - The engine writes no file for a canister of a suite with a sign-in app. A suite asset canister without `on_config_update` gets no domain or sign-in files, so shared sign-in and its domains do not work.
 
-This replaces the manual setup the `custom-domains` skill describes for a suite (Step 2: shipping the sign-in canister's `ii-alternative-origins`, `setSignInCanister`). Do not combine the two.
+A suite is the only way apps on an engine share sign-in. Do not ship a sign-in canister's `ii-alternative-origins` by hand: the canister writes it from the config, and a shipped copy replaces what it wrote.
 
 Steps for a suite:
 
@@ -212,9 +220,9 @@ The engine sends the new config to every canister of the app, or of its suite, a
 |--------|---------|
 | `applied` | The canister took the latest config. |
 | `pending` | The engine has not sent it yet. |
-| `busy` | A deploy was writing to the canister. The engine tries again at its next sweep. |
-| `unsupported` | The canister has no `on_config_update`: an asset canister older than v1.1.0-beta.2, or a backend without the method. |
-| `failed` | The canister refused, with its reason in `message`. |
+| `busy` | A deploy was writing to the canister (`SyncInProgress`). The engine tries again at its next sweep. |
+| `unsupported` | The engine does not configure the canister: it has no `on_config_update` (an asset canister older than v1.1.0-beta.1, a backend without the method), or it has the older one and answers `Err` as text (certified-assets v1.1.0-beta.1 and beta.2). It takes no new custom domain. |
+| `failed` | The canister refused, with its reason in `message` (for certified-assets, the message of its `ConfigUpdateError`). |
 
 - Any canister: `getCanisterRegistry` (engine members) gives each canister's `config` state. `refreshCanister` sends its app's config again, for example after a deploy without `_preserve`:
 

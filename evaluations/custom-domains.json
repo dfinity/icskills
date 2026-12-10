@@ -92,14 +92,14 @@
       "prompt": "My app runs on a cloud engine (OpenCloud), frontend on `@dfinity/static-site@v0.4.3`. Should I list app.example.com in my app's own `public/.well-known/ic-domains` and `ii-alternative-origins`, or does the engine handle that? Short answer, no DNS steps.",
       "expected_behaviors": [
         "Says to add the domain through the engine: the console (A domain you own) or the engine-operator's `addCanisterDomain`",
-        "Says the frontend should move to certified-assets v1.1.0-beta.2 or later, so it writes /.well-known/ic-domains, ii-derivation-origin and ii-alternative-origins itself from the engine's config (`on_config_update`)",
+        "Says the frontend should move to certified-assets v1.1.0-beta.3 or later, so it writes /.well-known/ic-domains, ii-derivation-origin and ii-alternative-origins itself from the engine's config (`on_config_update`)",
         "Says not to ship those files in the build, and to list them in `_preserve` (or call `refreshCanister` after a deploy)",
         "Does NOT tell the user to write the files with upload_asset themselves, and does NOT present the engine writing the files itself as the way to build the app"
       ]
     },
     {
       "name": "Cloud engine: a domain for a suite's app",
-      "prompt": "My suite runs on a cloud engine: every app passes our launchpad canister's address as `derivationOrigin`. All frontends run certified-assets v1.1.0-beta.2 and every app is recorded with `setApp`. I want one principal across the apps and to give one app the domain hr.example.com. What exactly do I do on the engine? Short answer, no DNS steps.",
+      "prompt": "My suite runs on a cloud engine: every app passes our launchpad canister's address as `derivationOrigin`. All frontends run certified-assets v1.1.0-beta.3 and every app is recorded with `setApp`. I want one principal across the apps and to give one app the domain hr.example.com. What exactly do I do on the engine? Short answer, no DNS steps.",
       "expected_behaviors": [
         "Writes the suite with the engine-operator's `setSuite`, listing the apps and naming the launchpad's app as `sign_in_app`",
         "Adds the domain to the app (not to the launchpad) with `addCanisterDomain` or the console",
