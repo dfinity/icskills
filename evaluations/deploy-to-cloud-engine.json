@@ -357,8 +357,8 @@
       "name": "Suite: asset canister recipe and files for shared sign-in",
       "prompt": "I have three apps on my OpenCloud engine and I'm about to group them with setSuite and sign_in_app so users have one identity across them. My frontends use `@dfinity/static-site@v1.0.0`. What do I change in each app's frontend canister config and build? Just the icp.yaml recipe change and the files to add, no backend code, no deploy steps.",
       "expected_behaviors": [
-        "Says static-site v1.0.0 lacks `on_config_update`, so the frontends must move to certified-assets v1.1.0-beta.2 (or later)",
-        "Points the recipe at the release URL `https://github.com/dfinity/certified-assets/releases/download/v1.1.0-beta.2/recipe.hbs` with its `sha256`",
+        "Says static-site v1.0.0 lacks `on_config_update`, so the frontends must move to certified-assets v1.1.0-beta.3 (or later)",
+        "Points the recipe at the release URL `https://github.com/dfinity/certified-assets/releases/download/v1.1.0-beta.3/recipe.hbs` with its `sha256`",
         "Adds a `_preserve` file listing `/.well-known/ic-domains`, `/.well-known/ii-derivation-origin` and `/.well-known/ii-alternative-origins`",
         "Says not to ship those three files in the build"
       ]
@@ -378,7 +378,7 @@
       "prompt": "My app on an OpenCloud engine is one frontend canister and one Motoko backend, not in any suite. The engine admin will add a custom domain later in the console. What must each canister support so the engine can configure the domain? Short answer, no deploy steps.",
       "expected_behaviors": [
         "Says the engine-operator sends every canister of the app its config with `on_config_update`, also outside a suite",
-        "Puts the frontend on certified-assets v1.1.0-beta.2 (or later) by its release recipe, not `@dfinity/static-site` v1.0.0",
+        "Puts the frontend on certified-assets v1.1.0-beta.3 (or later) by its release recipe, not `@dfinity/static-site` v1.0.0",
         "Says the backend must implement `on_config_update` too, accepting it only from the engine-operator's id, and answer `Ok`",
         "Mentions a `_preserve` file for the well-known files the canister writes"
       ]
