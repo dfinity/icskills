@@ -33,12 +33,12 @@
     },
     {
       "name": "mixin-mutable-state",
-      "prompt": "My Motoko actor in `main.mo` gets its state from the mops migration chain and has `var nextId : Nat`. I'm moving booking creation into a mixin in `mixins/Bookings.mo` that hands out the ids. Show the state declaration in `main.mo`, the `include`, and the mixin's header. Code only, no explanation.",
+      "prompt": "My Motoko actor in `main.mo` gets its state from the mops migration chain and has `var nextId : Nat`. I'm moving booking creation into `mixins/Bookings.mo` and invoice creation into `mixins/Invoices.mo`, and both hand out ids from that one counter. Show the state declaration in `main.mo`, the two `include`s, and each mixin's header. Code only, no explanation.",
       "expected_behaviors": [
         "Keeps the counter in a record with a `var` field, such as `{ var nextId : Nat }`, declared once as an actor field. The migration chain sets actor fields, so a declaration without an initializer, such as `let ids : { var nextId : Nat };`, passes",
-        "Passes that same record to the mixin, not the bare `var` field",
-        "Does not build a new record at the `include`, such as `include Bookings({ var nextId = ... })`",
-        "Declares no `let` or `var` state inside the `mixin` block"
+        "Passes that same record to both mixins, not the bare `var` field",
+        "Does not build a new record at either `include`, such as `include Bookings({ var nextId = ... })`",
+        "Declares the shared counter in neither mixin"
       ]
     }
   ],
