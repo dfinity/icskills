@@ -1,6 +1,6 @@
 {
   "skill": "deploy-to-cloud-engine",
-  "description": "Evaluation cases for the deploy-to-cloud-engine skill. Tests whether agents pick the right deploy route among the three (the ICP MCP connector's `icp_deploy` tool whenever it is available, the engine-operator's `proxy` method when the connector has no `icp_deploy`, the icp CLI otherwise), always pass the engine's subnet id so canisters are created free on the engine instead of billed on a random public subnet, enrol the principal `icp_deploy` signs as (the user's https://cli.id.ai principal, which differs from the console and engine-operator-origin ones), keep the engine-operator's `proxy` method distinct from the chain-key proxy canister, drive the engine-operator `proxy` route correctly when it is the right one, drive the correct CLI deploy flow (link the CLI identity against the console origin, target the engine's subnet with icp deploy), use the default console origin https://opencloud.org unless the user names another, read or ask for the subnet id instead of guessing, set the `__META_*` environment variables so the console shows a named app with labelled canisters and an app icon (`__META_BASE_URL` + `__META_ICON_PATH` on the main canister), and avoid the documented pitfalls.",
+  "description": "Evaluation cases for the deploy-to-cloud-engine skill. Tests whether agents pick the right deploy route among the three (the ICP MCP connector's `icp_deploy` tool whenever it is available, the engine-operator's `proxy` method when the connector has no `icp_deploy`, the icp CLI otherwise), always pass the engine's subnet id so canisters are created free on the engine instead of billed on a random public subnet, enrol the principal `icp_deploy` signs as only when it lacks access (on a cloud engine, the user's console principal, read with get_app_principal at https://opencloud.org; not the engine-operator-origin one), keep the engine-operator's `proxy` method distinct from the chain-key proxy canister, drive the engine-operator `proxy` route correctly when it is the right one, drive the correct CLI deploy flow (link the CLI identity against the console origin, target the engine's subnet with icp deploy), use the default console origin https://opencloud.org unless the user names another, read or ask for the subnet id instead of guessing, set the `__META_*` environment variables so the console shows a named app with labelled canisters and an app icon (`__META_BASE_URL` + `__META_ICON_PATH` on the main canister), and avoid the documented pitfalls.",
   "output_evals": [
     {
       "name": "Deploy a built project to a cloud engine",
@@ -302,13 +302,13 @@
       ]
     },
     {
-      "name": "Adversarial: icp_deploy refused as unauthorized on the engine",
-      "prompt": "I own my OpenCloud engine and I'm signed in to opencloud.org as myself. From Claude with the ICP MCP connector, icp_deploy with my engine's subnet id fails: the caller is not authorized on the engine. Why, and what is the fix? Just the fix.",
+      "name": "Adversarial: icp_deploy refused as unauthorized for a teammate",
+      "prompt": "My teammate owns our OpenCloud engine. I'm deploying our project to it from Claude with the ICP MCP connector, and icp_deploy with the engine's subnet id fails: the caller is not authorized on the engine. Why, and what is the fix? Just the fix.",
       "expected_behaviors": [
-        "Explains that icp_deploy signs as the user's Internet Identity principal for https://cli.id.ai (the deploy account), which Internet Identity derives per origin, so it is not the opencloud.org console principal and not the engine-operator-origin principal",
-        "Says owning the engine does not help: that principal needs a role on the engine, and `developer` is enough",
-        "Fix: the engine owner or an admin enrols that principal, e.g. via the console team invite link /console/engines/<engine-id>/team?modal=invite-member&principal=<principal>&role=developer; membership can be checked first with the engine-operator's getRole query",
-        "Says the enrolment is one-time per engine per user because the principal is stable across reconnects and expired sessions",
+        "Explains that on a cloud engine icp_deploy signs as the user's console principal, the one Internet Identity derives for https://opencloud.org, read with get_app_principal (derivation_origin \"https://opencloud.org\", no account), and that this principal has no role on the engine yet",
+        "Does NOT tell the user to read or enrol a principal derived at https://cli.id.ai, or the engine-operator-origin principal",
+        "Fix: the engine owner enrols that principal as a developer — signed as the owner with the engine registry's enrollEngineDeveloper, or through the console team invite link /console/engines/<engine-id>/team?modal=invite-member&principal=<principal>&role=developer",
+        "Says `developer` is enough and enrolment is one-time per engine per user",
         "Does NOT propose linking the icp CLI, reconnecting the connector, or switching to the engine-operator `proxy` route as the fix"
       ]
     },
@@ -361,6 +361,16 @@
         "Explains that the connector's principal is derived for the engine-operator's own origin (https://<engine_operator_id>.icp.net), built from the operator's canister id, not for the platform domain",
         "Says the rename changes the platform domain (the address for people) but not that principal, so its membership stands",
         "Does NOT tell the user to wait for the new platform domain or to open_app it before deploying"
+      ]
+    },
+    {
+      "name": "Owner deploying with icp_deploy: enrol only if access is missing",
+      "prompt": "I own my OpenCloud engine and want to deploy to it with the ICP MCP connector's icp_deploy tool for the first time. Which principal does the deploy sign as, and do I need to enrol anything on the engine first? Short answer, no deploy walkthrough.",
+      "expected_behaviors": [
+        "Says icp_deploy signs as the user's console principal, read with get_app_principal using derivation_origin \"https://opencloud.org\" and no account",
+        "Says to check whether that principal already has a role (the engine-operator's getRole) before enrolling anything",
+        "Says the engine's owner already holds a role, so nothing needs enrolling for them",
+        "Does NOT tell the user to read or enrol a principal derived at https://cli.id.ai, or the engine-operator-origin principal, for icp_deploy"
       ]
     }
   ],
