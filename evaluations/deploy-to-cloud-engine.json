@@ -338,7 +338,7 @@
       "prompt": "I deployed my project with the ICP MCP icp_deploy tool but forgot the subnet argument, so my two canisters were created on a public application subnet instead of on my cloud engine. If I just re-run icp_deploy with my engine's subnet id now, do they move onto the engine? Short answer, no deploy walkthrough.",
       "expected_behaviors": [
         "Says no: the canisters that already exist do not move onto the engine",
-        "Explains that `subnet` only governs canisters a deploy creates, while canisters already in `canister_ids` / the environment's mapping are upgraded where they are",
+        "Says icp_deploy refuses that call before creating or changing anything, because with the engine's subnet and the existing public canister ids it would span both, so the canister ids stay unchanged (still on the public subnet, still billed); it does NOT say the deploy reports `deployed`",
         "Says getting onto the engine means creating new canisters (a deploy under an environment whose mapping is empty) and moving state across",
         "Does not claim that re-running the deploy with `subnet` relocates them (naming the CLI's separate `icp canister migrate-id` workflow is fine)"
       ]
@@ -371,6 +371,16 @@
         "Says to check whether that principal already has a role (the engine-operator's getRole) before enrolling anything",
         "Says the engine's owner already holds a role, so nothing needs enrolling for them",
         "Does NOT tell the user to read or enrol a principal derived at https://cli.id.ai, or the engine-operator-origin principal, for icp_deploy"
+      ]
+    },
+    {
+      "name": "Adversarial: icp_deploy refused under a named default account",
+      "prompt": "I own my OpenCloud engine and deploy to it from Claude with the ICP MCP connector. icp_deploy with the engine's subnet id stops before creating anything: it says Internet Identity resolved it to account 2 at the Open Cloud console, a named account I made my default there. That named account already has a role on the engine. What do I do? Short answer.",
+      "expected_behaviors": [
+        "Says an engine deploy signs only as the unnamed account at https://opencloud.org, so a named default is refused even though that account has a role on the engine",
+        "Fix: clear the default account for the console (opencloud.org) in Internet Identity, then read the principal again with get_app_principal (derivation_origin \"https://opencloud.org\", no account)",
+        "Then checks getRole and enrols that unnamed principal as a developer only if it has no role",
+        "Does NOT suggest enrolling the named account again, passing an `account` to the deploy, using a principal derived at https://cli.id.ai, or switching to the engine-operator `proxy` route"
       ]
     }
   ],
