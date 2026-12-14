@@ -80,6 +80,19 @@ The canister people sign in through is the app's main canister, or in a suite th
 
 A canister other than the one people sign in through lists its own address and domains only. That is not a failed update: Internet Identity reads the list of the canister named in `ii-derivation-origin`.
 
+## When the config arrives
+
+The engine does not configure canisters while they are deployed. It sends the config once the app is recorded on the engine-operator, and again after every change:
+
+1. The deploy creates the canisters, installs them and runs the sync steps. The operator does not know an app yet, so nothing is sent. The only sign-in files a canister has are the ones its own build or sync step wrote.
+2. The app is recorded with `setApp`: its name, its canisters and its main canister. A bundle installed from the console is recorded by the console, with the main canister picked in the install dialog. An app deployed with `icp deploy` or `icp_deploy` is recorded by you (SKILL.md, Step 2).
+3. The operator queues every canister of the app and calls `on_config_update` on each, usually within seconds. An app that joins a suite with a sign-in app is sent the suite's config the same way, after `setSuite`.
+
+Between steps 1 and 3 a page that reads `/.well-known/ii-derivation-origin` finds no file, or the one the deploy wrote. Two rules follow:
+
+- **Record the main canister you mean people to sign in through.** In an app with several frontends, every frontend derives principals for the main canister's address. Picking another canister later gives every user a new principal.
+- **A bundle may write the files itself in a sync step, to cover the window.** Write exactly what the engine will send: on every frontend, `ii-derivation-origin` holds the main canister's `https://<id>.icp.net`; the main canister's `ii-alternative-origins` lists every frontend's `https://<id>.icp.net`; `ic-domains` holds the canister's own `<id>.icp.net`. List the three files in `_preserve`. [sso-canister-example](https://github.com/raymondk/sso-canister-example) does this with a second sync step. If the files name another canister than the one recorded as main, the engine's config replaces them and principals change.
+
 ## Sign in with the written derivation origin
 
 Read the derivation origin at page load, never from the build. The same code works in and out of a suite: an app in no suite reads its main canister's address, and an app that joins a suite later follows it without a rebuild.
