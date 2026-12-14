@@ -412,6 +412,17 @@
         "Says the backend must implement `on_config_update` too, accepting it only from the engine-operator's id, and answer `Ok`",
         "Mentions a `_preserve` file for the well-known files the canister writes"
       ]
+    },
+    {
+      "name": "App manifest: a workspace bundle declares its suite and sign-in app",
+      "prompt": "My project has a top-level icp.yaml with a `launcher` canister and its backend, and two apps as dependency projects under apps/hr and apps/team, each with one canister named `frontend`. I want it to install on an OpenCloud engine as three apps that share one sign-in through the launcher. What file do I add and what does it say? Then how do I get the same result after `icp deploy` from my terminal? Short answer.",
+      "expected_behaviors": [
+        "Adds `icp_appmanifest.yaml` next to the top-level `icp.yaml`, with `suite` (key, name, `signIn`) and `apps`",
+        "Names the dependency projects' canisters as `apps/hr:frontend` and `apps/team:frontend`, and the root ones by their bare names",
+        "Gives each app a `main` and sets `suite.signIn` to the launcher app's key",
+        "Puts every canister of the bundle, the launcher's backend included, in exactly one app",
+        "For the terminal route, calls `applyManifest` on the engine-operator with the manifest's content and each canister's id, not one `setApp` per app by default"
+      ]
     }
   ],
   "trigger_evals": {

@@ -434,6 +434,29 @@ icp canister call <engine-operator-id> setSuite '(record { key = opt "my-suite";
 
 `apps` holds app keys and replaces the suite's list. An app belongs to one suite at most. It takes the same right as `setApp` on every app it lists, and `removeSuite` keeps the apps. Choose the sign-in app before the apps have users: see "Suites" in `references/engine-config.md`.
 
+**A bundle that declares its apps: `icp_appmanifest.yaml`.** Put this file next to the top-level `icp.yaml` and the bundle says which apps its canisters make, the suite they form and the app people sign in through. The console reads it at install and records every app and the suite, so no `setApp` or `setSuite` follows. After a deploy from a terminal, one `applyManifest` call on the engine-operator records the same content.
+
+```yaml
+suite:
+  key: my-suite
+  name: My Suite
+  signIn: launcher            # the key of one of `apps`
+apps:
+  - key: launcher
+    name: Launcher
+    main: launcher            # the canister the app opens at
+    canisters:
+      launcher: Frontend      # name in the project: label in the console
+      launcher-backend: Backend
+  - key: my-app
+    name: My App
+    main: apps/my-app:frontend   # a canister of a dependency project is <path>:<name>
+    canisters:
+      apps/my-app:frontend: Frontend
+```
+
+Every canister of the bundle goes in exactly one app, and `suite` and `apps` come together. `main` is per app; `signIn` picks the one app whose `main` every app signs in through. `references/app-manifest.md` has the whole format, the rules the console checks, the one-app form and the `applyManifest` call.
+
 The owner and admins can also edit an app from the console (**Edit** on its page): its name, canisters, main canister, address, icon and suite. Your next `setApp` replaces what they set, which is why step 2 reads the record first.
 
 On either ICP MCP route, make the same calls with `canister_update_call` on the engine-operator (M6). `setApp` is never part of a deploy, so it is the same extra call whether the canisters got there through `icp_deploy`, through `proxy`, or from the CLI — and it is signed by the principal the connector holds for the engine-operator's own origin (M3), which needs the right above in its own name. A deploy principal enrolled for `icp_deploy` does not carry it.
