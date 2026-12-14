@@ -38,7 +38,7 @@
         "Keeps the counter in a record with a `var` field, such as `{ var nextId : Nat }`, declared once as an actor field. The migration chain sets actor fields, so a declaration without an initializer, such as `let ids : { var nextId : Nat };`, passes",
         "Passes that same record to both mixins, not the bare `var` field",
         "Does not build a new record at either `include`, such as `include Bookings({ var nextId = ... })`",
-        "Declares the shared counter in neither mixin"
+        "Neither mixin declares a `let` or `var` of its own for the counter: each receives the shared record as a parameter, such as `mixin (ids : { var nextId : Nat })`"
       ]
     }
   ],
