@@ -152,5 +152,5 @@ A project that set `__META_*` variables or called `setApp` by hand moves to the 
 
 1. Write `icp_appmanifest.yaml` with one app per group of canisters that was one app before, keeping each app's main canister. Name as `suite.signIn` the app every page already derives its principals for. Naming another app gives every person a new principal.
 2. Move every asset canister to certified-assets v1.1.0-beta.5 or later (`engine-config.md`). This is an upgrade and keeps the canister's files.
-3. Deploy, then call `applyManifest`, or upload the new bundle in the console.
-4. A sync step of the project's own that writes the sign-in files keeps working against the new canister. Make sure it writes the same derivation origin the manifest names.
+3. Deploy to the same canisters with `icp deploy`, then call `applyManifest` with the ids they already have and the app keys they are already recorded under. Do not upload the bundle in the console for this: an upload creates new canisters, so the sign-in canister gets a new id and every person a new principal.
+4. A sync step of the project's own that writes the sign-in files keeps working against the upgraded canister. Make sure it writes the same derivation origin the manifest names.
