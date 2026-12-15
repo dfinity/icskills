@@ -55,17 +55,24 @@ apps:
 With `subdomain: true` under `suite`, each app's main canister is served at
 
 ```text
-<app key>-<suite key>.<engine domain>
+<app key>.<suite key>.<engine domain>
 ```
 
-for example `openhr-mysuite.myengine--ab1.opencloud.me`. It works the same from the console and from a terminal: the platform maps the names within about five minutes of the suite being recorded, and the console asks for it right after an install.
+for example `openhr.mysuite.myengine--ab1.opencloud.me`. It works the same from the console and from a terminal: the platform starts within about five minutes of the suite being recorded, and the console asks for it right after an install.
 
-- Use app and suite keys that are DNS labels: lowercase letters, digits and hyphens, not starting or ending with a hyphen. The app key, the hyphen and the suite key together are at most 63 characters, so keep the suite key short.
+The names do not work at once. The suite first gets a domain of its own, `<suite key>.<engine domain>`, with its own DNS records and certificate, which takes a few minutes. The apps get their names as soon as it is ready. Until then the console reports them as pending and each app stays reachable at its canister address.
+
+- Use app and suite keys that are DNS labels: lowercase letters, digits and hyphens, not starting or ending with a hyphen, at most 63 characters each. The whole name is at most 253 characters.
 - An app whose key, or whose suite's key, is not a DNS label, whose name would be too long, or whose name another canister already has, gets no subdomain. Keys are never rewritten to fit. The other apps still get theirs, and the console lists the ones left out with the reason.
-- A canister that already has a subdomain under the engine's domain keeps it.
+- A canister that already has a subdomain under the engine's domain keeps it and gets no second one. This includes a suite installed when the names were `<app key>-<suite key>.<engine domain>`: its apps keep those names. To move one to the new name, remove its subdomain on the app's Domain page in the console; the next pass gives it the new one.
+- The suite gets no domain, and so its apps no subdomains, while `<suite key>.<engine domain>` is already some canister's subdomain. Free that subdomain or use another suite key.
+- An engine is given at most five suite domains a week. A sixth suite that asks for subdomains in the same week gets them the week after.
 - Installing the same bundle a second time on one engine gives the second suite a key such as `mysuite (2)`, which is not a DNS label, so that install gets no subdomains.
-- While the switch is on, a subdomain removed by hand comes back at the next pass. Turning the switch off removes nothing: names already given stay until removed.
+- While the switch is on, a subdomain removed by hand comes back at the next pass. Turning the switch off removes nothing: names already given, and the suite's domain, stay.
+- Uninstalling the suite from the console removes everything it was given: each app's subdomain goes with its canisters, and then the suite's own domain, within a few minutes. Installing the same suite again gets a new suite domain, which counts as one of the engine's five a week, so do not use uninstall and reinstall as a way to redeploy: deploy over the installed apps.
+- After the engine is renamed its domain changes, and the suite's with it. The apps get their names under the new domain within minutes, and the old names work until then. Do not store an app's subdomain in its code: read the engine's config (see `engine-config.md`).
 - Each asset canister needs `on_config_update` (certified-assets v1.1.0-beta.5 or later, see `engine-config.md`) to write the new name into its `/.well-known/ic-domains`, which the HTTP gateway checks before it serves the name.
+- On an engine with all-in-one nodes the dotted names are not served yet. Give each app a subdomain on its Domain page there.
 
 ## How canisters are named
 
