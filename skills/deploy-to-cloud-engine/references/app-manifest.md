@@ -18,6 +18,8 @@ suite:
   # The key of one of `apps`. Every app derives its principals for that app's
   # main canister. Do not change it once people have signed in.
   signIn: launcher
+  # Optional, off when left out: give every app a subdomain of the engine's domain.
+  subdomain: true
 
 apps:
   # key: the app's identity on the engine. Do not change it after the first install.
@@ -45,7 +47,25 @@ apps:
 - **`apps[].main`** is the canister the app opens at: the console's **Open** button, the icon's address and the default target of a new domain. In an app with a frontend and a backend it names the frontend.
 - **`suite.signIn`** names one app. That app's `main` is the one address every app of the suite derives Internet Identity principals for, and the canister that lists every other address as an allowed origin. Three apps have three `main`s, so the suite has to say which one is shared.
 - **Without `suite`**, each app stands alone: its own `main` is what its own canisters sign in through, and nothing is shared between apps.
+- **`suite.subdomain`** asks the engine for one subdomain per app (below). It is a boolean and is off when left out.
 - **`suite.key`** and `suite.name` are suggestions. The console lets the person installing change the name, and picks another key when one is taken, so the same bundle can be installed twice on one engine.
+
+## A subdomain for each app
+
+With `subdomain: true` under `suite`, each app's main canister is served at
+
+```text
+<app key>-<suite key>.<engine domain>
+```
+
+for example `openhr-mysuite.myengine--ab1.opencloud.me`. It works the same from the console and from a terminal: the platform maps the names within about five minutes of the suite being recorded, and the console asks for it right after an install.
+
+- Use app and suite keys that are DNS labels: lowercase letters, digits and hyphens, not starting or ending with a hyphen. The app key, the hyphen and the suite key together are at most 63 characters, so keep the suite key short.
+- An app whose key, or whose suite's key, is not a DNS label, whose name would be too long, or whose name another canister already has, gets no subdomain. Keys are never rewritten to fit. The other apps still get theirs, and the console lists the ones left out with the reason.
+- A canister that already has a subdomain under the engine's domain keeps it.
+- Installing the same bundle a second time on one engine gives the second suite a key such as `mysuite (2)`, which is not a DNS label, so that install gets no subdomains.
+- While the switch is on, a subdomain removed by hand comes back at the next pass. Turning the switch off removes nothing: names already given stay until removed.
+- Each asset canister needs `on_config_update` (certified-assets v1.1.0-beta.5 or later, see `engine-config.md`) to write the new name into its `/.well-known/ic-domains`, which the HTTP gateway checks before it serves the name.
 
 ## How canisters are named
 
@@ -92,7 +112,7 @@ In a workspace, an app's own project does not know the sign-in app's canister, s
 
 ```bash
 icp canister call <engine-operator-id> applyManifest '(record {
-  suite = opt record { key = opt "my-suite"; name = opt "My Suite"; sign_in = opt "launcher" };
+  suite = opt record { key = opt "my-suite"; name = opt "My Suite"; sign_in = opt "launcher"; subdomain = opt true };
   apps = opt vec {
     record { key = opt "launcher"; name = opt "Launcher"; main = opt "launcher";
       canisters = opt vec {
@@ -109,6 +129,7 @@ icp canister call <engine-operator-id> applyManifest '(record {
 - It is all or nothing: if any app or the suite is refused, no record changes. The answer says which rule was broken.
 - It needs the same right as `setApp` on every app and `setSuite` on the suite.
 - Sending the same manifest again changes nothing and sends no config. It is safe to run after every deploy, but it does not put back files a deploy replaced. List the engine-written files in `_preserve` (see `engine-config.md`) so a deploy keeps them, or call `pushSuiteConfig` after the deploy.
+- `subdomain` is the manifest's `suite.subdomain`. A call without the field turns the switch off, so send it every time for a suite that wants subdomains.
 - It does not change or remove the sign-in app of a suite that has one. That takes `setSuite` with `force_sign_in`, and gives every person a new principal.
 - One call takes at most 100 canisters.
 - An engine-operator from before this method answers that it has no such method. Use `setApp` once per app and then `setSuite` there.

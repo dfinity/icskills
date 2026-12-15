@@ -225,6 +225,8 @@ Set a custom domain on the app's **Domain** page in the console, or with `addCan
 icp canister call <engine-operator-id> addCanisterDomain '(record { canister_id = opt principal "<frontend-canister-id>"; domain = opt "app.example.com" })' -n ic
 ```
 
+A suite can also ask for one subdomain of the engine's domain per app, with `suite.subdomain` in `icp_appmanifest.yaml` (`app-manifest.md`). Those names reach the canisters the same way.
+
 The engine sends the new config to every canister of the app, or of its suite, and the asset canister writes the domain into its files. Register the domain with the HTTP gateway as the `custom-domains` skill describes.
 
 ## Check the state, send again
