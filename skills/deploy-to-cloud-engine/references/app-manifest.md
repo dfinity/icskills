@@ -69,6 +69,7 @@ The names do not work at once. The suite first gets a domain of its own, `<suite
 - An engine is given at most five suite domains a week. A sixth suite that asks for subdomains in the same week gets them the week after.
 - Installing the same bundle a second time on one engine gives the second suite a key such as `mysuite (2)`, which is not a DNS label, so that install gets no subdomains.
 - While the switch is on, a subdomain removed by hand comes back at the next pass. Turning the switch off removes nothing: names already given, and the suite's domain, stay.
+- Uninstalling the suite from the console removes everything it was given: each app's subdomain goes with its canisters, and then the suite's own domain, within a few minutes. Installing the same suite again gets a new suite domain, which counts as one of the engine's five a week, so do not use uninstall and reinstall as a way to redeploy: deploy over the installed apps.
 - After the engine is renamed its domain changes, and the suite's with it. The apps get their names under the new domain within minutes, and the old names work until then. Do not store an app's subdomain in its code: read the engine's config (see `engine-config.md`).
 - Each asset canister needs `on_config_update` (certified-assets v1.1.0-beta.5 or later, see `engine-config.md`) to write the new name into its `/.well-known/ic-domains`, which the HTTP gateway checks before it serves the name.
 - On an engine with all-in-one nodes the dotted names are not served yet. Give each app a subdomain on its Domain page there.
