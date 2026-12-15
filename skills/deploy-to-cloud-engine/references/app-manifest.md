@@ -46,7 +46,7 @@ apps:
 
 - **`apps[].main`** is the canister the app opens at: the console's **Open** button, the icon's address and the default target of a new domain. In an app with a frontend and a backend it names the frontend.
 - **`suite.signIn`** names one app. That app's `main` is the one address every app of the suite derives Internet Identity principals for, and the canister that lists every other address as an allowed origin. Three apps have three `main`s, so the suite has to say which one is shared.
-- **Without `suite`**, each app stands alone: its own `main` is what its own canisters sign in through, and nothing is shared between apps.
+- **Without `suite` and `apps`**, the bundle is one app (see "A bundle that is one app"). The console refuses `apps` without `suite`. `applyManifest` from a terminal accepts apps without a suite: each app then stands alone, its own `main` is what its own canisters sign in through, and nothing is shared between apps.
 - **`suite.subdomain`** asks the engine for one subdomain per app (below). It is a boolean and is off when left out.
 - **`suite.key`** and `suite.name` are suggestions. The console lets the person installing change the name, and picks another key when one is taken, so the same bundle can be installed twice on one engine.
 
@@ -104,7 +104,7 @@ The console records the whole bundle as one app that opens at, and signs in thro
 
 Installed through the console (**Your apps and services** → **Upload an app**), the console creates the canisters, then records each app and the suite with its sign-in app on the engine-operator. From then on the operator sends `on_config_update` to every canister of every app of the suite after each change (see `engine-config.md`).
 
-In a workspace, an app's own project does not know the sign-in app's canister, so its deploy cannot write "sign in through the launcher". Let it write its own address. The engine replaces that from `suite.signIn` as soon as the manifest is recorded.
+In a workspace, an app's own project does not know the sign-in app's canister, so its own deploy cannot write "sign in through the launcher". Do not let it write its own address as a stand-in: the page would turn sign-in on with it, and anyone who signs in before the suite's config arrives gets another principal once it does. Either ship no `/.well-known/ii-derivation-origin` on a first install, so sign-in stays off until the engine's config arrives, or write the real shared origin from a sync step of the top-level project, which knows every canister's id. List the file in `_preserve`, so an upgrade keeps what is there.
 
 ## From a terminal: `applyManifest`
 
