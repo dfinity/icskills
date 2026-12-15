@@ -108,9 +108,28 @@ icp canister call <engine-operator-id> applyManifest '(record {
 - `name` is the canister's name in the project, used to resolve `main`. `label` is what the console shows. `canister_id` is required.
 - It is all or nothing: if any app or the suite is refused, no record changes. The answer says which rule was broken.
 - It needs the same right as `setApp` on every app and `setSuite` on the suite.
-- Sending the same manifest again changes nothing, so it is safe to run after every deploy.
+- Sending the same manifest again changes nothing and sends no config. It is safe to run after every deploy, but it does not put back files a deploy replaced. List the engine-written files in `_preserve` (see `engine-config.md`) so a deploy keeps them, or call `pushSuiteConfig` after the deploy.
 - It does not change or remove the sign-in app of a suite that has one. That takes `setSuite` with `force_sign_in`, and gives every person a new principal.
 - One call takes at most 100 canisters.
 - An engine-operator from before this method answers that it has no such method. Use `setApp` once per app and then `setSuite` there.
 
-Check the result with `getSuiteConfigs` on the engine-operator: every canister of the suite should read `applied`.
+Check the result with `getSuiteConfigs` on the engine-operator: every asset canister of the suite should read `applied`. A backend without `on_config_update` reads `unsupported`. That does not stop sign-in or domains, which the asset canisters carry; it only means that backend is not told about its peers.
+
+### A manifest with many canisters
+
+Do not write the argument by hand for a workspace of many apps. After `icp deploy`, the project's `.icp/data/mappings/<environment>.ids.json` is a `name: id` map with the same canister names the manifest uses. Build the Candid text from the two files with a short script, one `record` per app and one per canister as above, write it to a file and pass it with `--args-file`:
+
+```bash
+icp canister call <engine-operator-id> applyManifest --args-file manifest.arg -n ic
+```
+
+Before you send it, check that every canister of the id map is in exactly one app, and that every canister the manifest names is in the map. A canister an environment leaves out (a test ledger declared only for local use) must not be in the manifest: the console refuses a manifest that names a canister the bundle does not ship.
+
+## Add a manifest to a project that is already deployed
+
+A project that set `__META_*` variables or called `setApp` by hand moves to the manifest without a reinstall:
+
+1. Write `icp_appmanifest.yaml` with one app per group of canisters that was one app before, keeping each app's main canister. Name as `suite.signIn` the app every page already derives its principals for. Naming another app gives every person a new principal.
+2. Move every asset canister to certified-assets v1.1.0-beta.5 or later (`engine-config.md`). This is an upgrade and keeps the canister's files.
+3. Deploy, then call `applyManifest`, or upload the new bundle in the console.
+4. A sync step of the project's own that writes the sign-in files keeps working against the new canister. Make sure it writes the same derivation origin the manifest names.
