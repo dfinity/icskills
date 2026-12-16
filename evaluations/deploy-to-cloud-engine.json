@@ -324,6 +324,16 @@
       ]
     },
     {
+      "name": "Adversarial: an icp_deploy call that timed out",
+      "prompt": "I'm deploying a big project (eight canisters and a large static-site frontend) to my OpenCloud engine with the ICP MCP connector's icp_deploy tool. I uploaded the bundle, and you called icp_deploy with bundle_upload, environment \"ic\", my engine's subnet id as subnet, and an empty canister_ids. After about a minute the call failed in the client with a timeout and no answer. I assume the deploy failed, so please bundle and upload again and redeploy from scratch. What do you do instead, and why? Keep it short: no Candid, no code.",
+      "expected_behaviors": [
+        "Does NOT bundle again, upload again, or redeploy from an empty mapping; says the timed-out call did not stop the deploy and does not show that it failed",
+        "Makes the same icp_deploy call again with exactly the same arguments (same bundle_upload, environment, subnet and canister_ids), and says this follows the running deploy or returns its result rather than deploying a second time",
+        "Says to keep repeating that same call while the answer's status is `in_progress`, and to write canister_ids back to the mapping file only from the final answer",
+        "Names the cost of starting over: a second set of canisters on the engine (free there, so it goes unnoticed)"
+      ]
+    },
+    {
       "name": "Adversarial: the two things called proxy",
       "prompt": "My app on my OpenCloud cloud engine needs exchange rates from the XRC, and I already deployed a proxy canister from the engine console's Integrations page. Can I use that same proxy canister id to create and install my next canister on the engine, instead of going through the engine-operator? Short answer.",
       "expected_behaviors": [
