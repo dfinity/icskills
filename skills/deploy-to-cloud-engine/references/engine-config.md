@@ -107,6 +107,8 @@ With no `derivationOrigin` passed, sign-in uses the origin declared in `/.well-k
 
 Before the app has users, check the file once: `curl -s https://<app-address>/.well-known/ii-derivation-origin` returns the main canister's `https://<main-canister-id>.icp.net` (in a suite, the sign-in canister's). Without it, sign-in uses the address the person is on, which in a suite or at a custom domain is another user.
 
+Internet Identity gives the same principal for `icp.net`, `icp0.io` and `ic0.app`, but attributes carry the origin with the spelling the file declares.
+
 A freshly installed canister serves no `ii-derivation-origin` until the engine's first `on_config_update`: wait for `applied` before the app goes live. Outside an engine, on a local replica, nothing sends the config, and `on_config_update` cannot stand in for it: it takes bare hostnames and writes each as `https://<hostname>`, so a local address such as `http://<canister-id>.localhost:8000` cannot be expressed. For local development, write `/.well-known/ii-derivation-origin` (and the other two files if the app needs them) yourself, in a sync step used only for the local environment, with the origins the pages are really served at.
 
 ## Backends: implement `on_config_update`
