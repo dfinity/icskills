@@ -281,9 +281,8 @@ With `@icp-sdk/auth` >= 12 and no `derivationOrigin` passed to `AuthClient`, the
 - **Body:** exactly one origin on one line; a trailing `/` and surrounding whitespace are ignored. It must be the origin exactly as a browser serializes it, `new URL(value).origin === value`. `https://EXAMPLE.com`, `https://app.example.com:443`, a path, a query, a fragment or a second line are not accepted.
 - **Where:** on every origin the app is served from, each serving its own copy.
 - **Explicit option wins.** A `derivationOrigin` passed to `AuthClient` is used as is, and the file plays no part.
-- **A broken file fails silently.** A missing file (404 or 410), a body that is not one origin (such as an SPA serving `index.html` at every path), a failed request or no answer within 3 seconds all mean no derivation origin: sign-in uses the page's own origin, without throwing and without disabling sign-in. A short body that is not a valid origin logs a `console.warn` naming the rule; an HTML body logs nothing. Check the served file with `curl -s https://<app-origin>/.well-known/ii-derivation-origin` on every origin before the app has users.
+- **A broken file fails silently.** A missing file, a body that is not one origin (such as an SPA serving `index.html` at every path), or a failed or slow request all mean no derivation origin: sign-in uses the page's own origin, without throwing and without disabling sign-in. A short body that is not a valid origin logs a `console.warn` naming the rule; an HTML body logs nothing. Check the served file with `curl -s https://<app-origin>/.well-known/ii-derivation-origin` on every origin before the app has users.
 - **When a change takes effect.** A returning visitor's sign-in does not wait for the file, and a changed or removed declaration takes effect on the following page load.
-- **Popups.** Sign-in popups still open within the user's click; the app does nothing for this.
 
 Do not read `ii-alternative-origins` to discover the derivation origin. It is the inverse relation and there is no reverse lookup; used backwards it yields a plausible wrong principal rather than a failure.
 

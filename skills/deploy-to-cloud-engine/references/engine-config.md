@@ -105,7 +105,7 @@ const authClient = new AuthClient();
 
 With no `derivationOrigin` passed, sign-in uses the origin the page's own origin declares in `/.well-known/ii-derivation-origin`. Do not fetch the file in app code or pass its value. Do not build the derivation origin into the code either. The same code works in and out of a suite: an app in no suite signs in under its main canister's address, and an app that joins a suite later follows the suite's sign-in canister without a rebuild.
 
-**Make sure the file is correctly there before the app has users.** Sign-in never fails on a bad file: a missing file, a body that is not exactly one origin, a failed request or no answer within 3 seconds all make it use the address the person happens to be on. In a suite, or at a custom domain, that is another user, with no error. So after every deploy, every `setApp`, `setSuite` and domain change, check both:
+**Make sure the file is correctly there before the app has users.** Sign-in never fails on a bad file: a missing file, a body that is not exactly one origin, or a failed or slow request all make it use the address the person happens to be on. In a suite, or at a custom domain, that is another user, with no error. So after every deploy, every `setApp`, `setSuite` and domain change, check both:
 
 1. The canister took the config: its state is `applied` (`getCanisterRegistry`, or `getSuiteConfigs` in a suite; see "Check the state, send again").
 2. Every address and custom domain the app is served from returns exactly the expected value: the main canister's `https://<main-canister-id>.icp.net`, or in a suite with a sign-in app the sign-in app's main canister's `https://<sign-in-canister-id>.icp.net`.
