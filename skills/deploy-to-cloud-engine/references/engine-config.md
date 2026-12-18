@@ -9,7 +9,7 @@ This holds for **every app**, in a suite or not: a frontend and a backend record
 
 1. Every asset canister runs certified-assets **v1.1.0-beta.5** or later, with a `_preserve` file (below).
 2. Every other canister of the app, backends included, implements `on_config_update` (below). A backend with no use for the config still implements it and answers `Ok`.
-3. The frontend reads `derivationOrigin` from `/.well-known/ii-derivation-origin` at page load.
+3. The frontend builds a plain `new AuthClient()` with `@icp-sdk/auth` >= 12, so sign-in uses the origin declared in `/.well-known/ii-derivation-origin`, and you check that the file is served with the expected value before the app has users (below).
 
 A canister without `on_config_update` shows `unsupported`. For an asset canister of an app in no suite, the engine then falls back to writing its `ic-domains` and `ii-alternative-origins` itself with `upload_asset`. Do not build new apps on that fallback: `on_config_update` is the way the engine configures apps.
 
@@ -95,32 +95,34 @@ Between steps 1 and 3 a page that reads `/.well-known/ii-derivation-origin` find
 
 ## Sign in with the written derivation origin
 
-Read the derivation origin at page load, never from the build. The same code works in and out of a suite: an app in no suite reads its main canister's address, and an app that joins a suite later follows it without a rebuild.
+Build the `AuthClient` with no `derivationOrigin` option, on `@icp-sdk/auth` >= 12 (`@icp-sdk/core` >= 6.1):
 
 ```ts
 import { AuthClient } from "@icp-sdk/auth/client";
 
-// Throws until the canister has written the file: never sign in without it.
-async function loadDerivationOrigin(): Promise<string> {
-  const response = await fetch("/.well-known/ii-derivation-origin", { cache: "no-store" });
-  const origin = response.ok ? (await response.text()).trim() : "";
-  if (!origin) throw new Error("the sign-in address is not configured yet");
-  return origin;
-}
-
-// Call from the app's async startup or a framework lifecycle hook (onMount, useEffect).
-export async function createAuthClient(): Promise<AuthClient> {
-  return new AuthClient({ derivationOrigin: await loadDerivationOrigin() });
-}
+const authClient = new AuthClient();
 ```
 
-Do not `await` at the top level of a module instead: Vite 6 and earlier reject top-level `await` with their default build target, and raising `build.target` to make it compile is not the fix (`user-sign-in` skill, pitfall 3).
+With no `derivationOrigin` passed, sign-in uses the origin the page's own origin declares in `/.well-known/ii-derivation-origin`. Do not fetch the file in app code or pass its value. Do not build the derivation origin into the code either. The same code works in and out of a suite: an app in no suite signs in under its main canister's address, and an app that joins a suite later follows the suite's sign-in canister without a rebuild.
 
-**Do not fall back to the page's own origin when the file is missing, empty or fails to load.** Signing in without the derivation origin derives the principal from the address the person happens to be on, which in a suite, or at a custom domain, is another user. Keep sign-in disabled, show that it is not available yet, and retry the load.
+**Make sure the file is correctly there before the app has users.** Sign-in never fails on a bad file: a missing file, a body that is not exactly one origin, a failed request or no answer within 3 seconds all make it use the address the person happens to be on. In a suite, or at a custom domain, that is another user, with no error. So after every deploy, every `setApp`, `setSuite` and domain change, check both:
 
-Pass the value as written. Internet Identity gives the same principal for `icp.net`, `icp0.io` and `ic0.app`, but attributes carry the origin with the spelling the page sent.
+1. The canister took the config: its state is `applied` (`getCanisterRegistry`, or `getSuiteConfigs` in a suite; see "Check the state, send again").
+2. Every address and custom domain the app is served from returns exactly the expected value: the main canister's `https://<main-canister-id>.icp.net`, or in a suite with a sign-in app the sign-in app's main canister's `https://<sign-in-canister-id>.icp.net`.
 
-A freshly installed canister serves no `ii-derivation-origin` until the engine's first `on_config_update`, so sign-in stays disabled until then: wait for `applied` (below) before the app goes live. Outside an engine, on a local replica, nothing sends the config, and `on_config_update` cannot stand in for it: it takes bare hostnames and writes each as `https://<hostname>`, so a local address such as `http://<canister-id>.localhost:8000` cannot be expressed. For local development, write `/.well-known/ii-derivation-origin` (and the other two files if the app needs them) yourself, in a sync step used only for the local environment, with the origins the pages are really served at.
+```bash
+expected="https://<main-canister-id>.icp.net"
+for host in <frontend-canister-id>.icp.net app.example.com; do
+  got=$(curl -s "https://$host/.well-known/ii-derivation-origin" | tr -d '[:space:]')
+  [ "$got" = "$expected" ] && echo "ok   $host" || echo "FAIL $host: '$got'"
+done
+```
+
+A `FAIL` with an empty or HTML body means the canister serves no file there: send the config again with `refreshCanister`, and check `_preserve` lists the file. Do not open the app to users until every address passes.
+
+A returning visitor's sign-in does not wait for the file, and a changed or removed declaration takes effect on the following page load.
+
+A freshly installed canister serves no `ii-derivation-origin` until the engine's first `on_config_update`: wait for `applied` and a passing check before the app goes live. Outside an engine, on a local replica, nothing sends the config, and `on_config_update` cannot stand in for it: it takes bare hostnames and writes each as `https://<hostname>`, so a local address such as `http://<canister-id>.localhost:8000` cannot be expressed. For local development, write `/.well-known/ii-derivation-origin` (and the other two files if the app needs them) yourself, in a sync step used only for the local environment, with the origins the pages are really served at.
 
 ## Backends: implement `on_config_update`
 
