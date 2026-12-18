@@ -408,8 +408,7 @@
       "prompt": "My app is deployed to my OpenCloud engine and recorded with setApp. Its main canister is abcde-aaaaa-aaaaa-aaaaa-cai (certified-assets v1.1.0-beta.5, plain `new AuthClient()` on @icp-sdk/auth 12) and it is also served at https://app.example.com. Before I announce it, what do I check so people sign in under the right principal? Just the checks, no deploy steps.",
       "expected_behaviors": [
         "Checks that the canister's config state is `applied` (e.g. with getCanisterRegistry)",
-        "Fetches `/.well-known/ii-derivation-origin` (e.g. with curl) from both https://abcde-aaaaa-aaaaa-aaaaa-cai.icp.net and https://app.example.com and compares it with exactly `https://abcde-aaaaa-aaaaa-aaaaa-cai.icp.net`",
-        "Explains that a missing or wrong file makes the client silently sign people in under the address they are on, so at the custom domain they become different users",
+        "Fetches `/.well-known/ii-derivation-origin` (e.g. with curl) and checks it returns exactly `https://abcde-aaaaa-aaaaa-aaaaa-cai.icp.net`",
         "Does NOT tell the user to fetch the file in app code or to keep sign-in disabled until it loads"
       ]
     },

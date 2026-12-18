@@ -9,7 +9,7 @@ This holds for **every app**, in a suite or not: a frontend and a backend record
 
 1. Every asset canister runs certified-assets **v1.1.0-beta.5** or later, with a `_preserve` file (below).
 2. Every other canister of the app, backends included, implements `on_config_update` (below). A backend with no use for the config still implements it and answers `Ok`.
-3. The frontend builds a plain `new AuthClient()` with `@icp-sdk/auth` >= 12, so sign-in uses the origin declared in `/.well-known/ii-derivation-origin`, and you check that the file is served with the expected value before the app has users (below).
+3. The frontend builds a plain `new AuthClient()` with `@icp-sdk/auth` >= 12, so sign-in uses the origin declared in `/.well-known/ii-derivation-origin` (below).
 
 A canister without `on_config_update` shows `unsupported`. For an asset canister of an app in no suite, the engine then falls back to writing its `ic-domains` and `ii-alternative-origins` itself with `upload_asset`. Do not build new apps on that fallback: `on_config_update` is the way the engine configures apps.
 
@@ -103,26 +103,11 @@ import { AuthClient } from "@icp-sdk/auth/client";
 const authClient = new AuthClient();
 ```
 
-With no `derivationOrigin` passed, sign-in uses the origin the page's own origin declares in `/.well-known/ii-derivation-origin`. Do not fetch the file in app code or pass its value. Do not build the derivation origin into the code either. The same code works in and out of a suite: an app in no suite signs in under its main canister's address, and an app that joins a suite later follows the suite's sign-in canister without a rebuild.
+With no `derivationOrigin` passed, sign-in uses the origin declared in `/.well-known/ii-derivation-origin`, which the canister writes from the engine's config. Do not fetch the file or build the value into the code: the same code works in and out of a suite, and follows the app into a suite without a rebuild.
 
-**Make sure the file is correctly there before the app has users.** Sign-in never fails on a bad file: a missing file, a body that is not exactly one origin, or a failed or slow request all make it use the address the person happens to be on. In a suite, or at a custom domain, that is another user, with no error. So after every deploy, every `setApp`, `setSuite` and domain change, check both:
+Before the app has users, check the file once: `curl -s https://<app-address>/.well-known/ii-derivation-origin` returns the main canister's `https://<main-canister-id>.icp.net` (in a suite, the sign-in canister's). Without it, sign-in uses the address the person is on, which in a suite or at a custom domain is another user.
 
-1. The canister took the config: its state is `applied` (`getCanisterRegistry`, or `getSuiteConfigs` in a suite; see "Check the state, send again").
-2. Every address and custom domain the app is served from returns exactly the expected value: the main canister's `https://<main-canister-id>.icp.net`, or in a suite with a sign-in app the sign-in app's main canister's `https://<sign-in-canister-id>.icp.net`.
-
-```bash
-expected="https://<main-canister-id>.icp.net"
-for host in <frontend-canister-id>.icp.net app.example.com; do
-  got=$(curl -s "https://$host/.well-known/ii-derivation-origin" | tr -d '[:space:]')
-  [ "$got" = "$expected" ] && echo "ok   $host" || echo "FAIL $host: '$got'"
-done
-```
-
-A `FAIL` with an empty or HTML body means the canister serves no file there: send the config again with `refreshCanister`, and check `_preserve` lists the file. Do not open the app to users until every address passes.
-
-A returning visitor's sign-in does not wait for the file, and a changed or removed declaration takes effect on the following page load.
-
-A freshly installed canister serves no `ii-derivation-origin` until the engine's first `on_config_update`: wait for `applied` and a passing check before the app goes live. Outside an engine, on a local replica, nothing sends the config, and `on_config_update` cannot stand in for it: it takes bare hostnames and writes each as `https://<hostname>`, so a local address such as `http://<canister-id>.localhost:8000` cannot be expressed. For local development, write `/.well-known/ii-derivation-origin` (and the other two files if the app needs them) yourself, in a sync step used only for the local environment, with the origins the pages are really served at.
+A freshly installed canister serves no `ii-derivation-origin` until the engine's first `on_config_update`: wait for `applied` before the app goes live. Outside an engine, on a local replica, nothing sends the config, and `on_config_update` cannot stand in for it: it takes bare hostnames and writes each as `https://<hostname>`, so a local address such as `http://<canister-id>.localhost:8000` cannot be expressed. For local development, write `/.well-known/ii-derivation-origin` (and the other two files if the app needs them) yourself, in a sync step used only for the local environment, with the origins the pages are really served at.
 
 ## Backends: implement `on_config_update`
 

@@ -422,7 +422,7 @@ It answers `(variant { ok })`, or `err` with the reason.
 
 - Every asset canister on certified-assets **v1.1.0-beta.5** or later, built from the release's own recipe: `recipe.type: https://github.com/dfinity/certified-assets/releases/download/v1.1.0-beta.5/recipe.hbs` with `sha256: 9a077e063b0f3090de860bf453f6cece0d04f4120c0718d7bcebc29e43cc2a43`. `@dfinity/static-site` v1.0.0, the registry's latest, lacks the method. Add a `_preserve` file for the three files.
 - Every other canister, backends included, implements `on_config_update`: it accepts the call only from the engine-operator's id and answers `Ok`, even when it has no use for the config. The engine does not make itself a controller of a backend.
-- The frontend builds a plain `new AuthClient()` (no `derivationOrigin`) on `@icp-sdk/auth` >= 12: sign-in then uses the origin declared in `/.well-known/ii-derivation-origin`. Before the app has users, make sure the file is correctly there: every canister shows `applied`, and `curl -s https://<address>/.well-known/ii-derivation-origin` returns exactly the main canister's `https://<id>.icp.net` (in a suite, the sign-in canister's) on every address and custom domain the app is served from. Without it sign-in uses the address the person happens to be on, which in a suite or at a custom domain is another user, with no error. The check is in `references/engine-config.md`.
+- The frontend builds a plain `new AuthClient()` (no `derivationOrigin`) on `@icp-sdk/auth` >= 12, so sign-in uses the origin the canister writes to `/.well-known/ii-derivation-origin`. Check once that it is served before the app has users: `references/engine-config.md`.
 
 `references/engine-config.md` has the recipe, the Candid, a backend example and how to check each canister's state.
 
@@ -556,7 +556,7 @@ Build the value from the canister id, **not** from the app's address (`base_url`
 
 **Do this before the app has users, not after.** A domain that has already collected sign-ins cannot be repointed at a derivation origin without orphaning every account created under it. If the app might ever get a custom domain, put the derivation origin in place on the first deploy even while the canister address is the only origin — it costs nothing then and cannot be applied retroactively without losing accounts.
 
-On certified-assets v1.1.0-beta.5 or later the frontend canister writes that value to `/.well-known/ii-derivation-origin` itself, from the engine's config (above). Do not ship the file and do not build the value into the code: with a plain `new AuthClient()` on `@icp-sdk/auth` >= 12, sign-in uses the origin the file declares. An agent reads the file to sign in as the user. Your job is to check that every address of the app serves the expected value before it has users: see `references/engine-config.md`.
+On certified-assets v1.1.0-beta.5 or later the frontend canister writes that value to `/.well-known/ii-derivation-origin` itself, from the engine's config (above). Do not ship the file and do not build the value into the code: with a plain `new AuthClient()` on `@icp-sdk/auth` >= 12, sign-in uses the origin the file declares. An agent reads the file to sign in as the user.
 
 A suite whose apps share one sign-in derives every app from the suite's sign-in canister instead of each app's own. The canister then writes the sign-in canister's address to the same file, so the same code follows the suite without a rebuild.
 

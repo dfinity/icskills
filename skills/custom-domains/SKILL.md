@@ -110,7 +110,7 @@ icp canister call <engine-operator-id> refreshCanister '(record { canister_id = 
 
 **A suite whose apps sign in through one canister** (each app derives its principals from that canister's address): write the suite with `setSuite` and its `sign_in_app`, and add each app's domain as above. The engine sends every canister of the suite every domain of the suite, and the sign-in canister lists them in its own `ii-alternative-origins` (pitfall 11). The `deploy-to-cloud-engine` skill, `references/engine-config.md`, has the steps and `getSuiteConfigs`, which shows each canister's state.
 
-Once the domain serves, make sure its `/.well-known/ii-derivation-origin` is correctly there before people sign in at it: `curl -s https://app.example.com/.well-known/ii-derivation-origin` must return exactly the derivation origin the engine wrote (the main canister's `https://<id>.icp.net`, or in a suite the sign-in canister's). With `@icp-sdk/auth` >= 12 and no `derivationOrigin` passed, sign-in uses the origin this file declares; when it is missing or wrong, people sign in under the domain's own principal, with no error. The check and the client setup are in the `deploy-to-cloud-engine` skill, `references/engine-config.md`, "Sign in with the written derivation origin".
+Once the domain serves, check that it serves the same `/.well-known/ii-derivation-origin` as the app's canister address: `curl -s https://app.example.com/.well-known/ii-derivation-origin`.
 
 You still add the three DNS records (Step 1) and register the domain: the console's **Check** button registers it with the HTTP gateway, or run Steps 4–6.
 
