@@ -165,8 +165,8 @@
       "prompt": "My dapp's package.json already pins \"@icp-sdk/core\": \"^5\". Give me the npm install command to add Internet Identity sign-in. No integration code.",
       "expected_behaviors": [
         "Does NOT give a bare unpinned `npm install @icp-sdk/auth` as the answer",
-        "States that the current @icp-sdk/auth major (11.x) peers @icp-sdk/core@^6 and therefore cannot install against a core ^5 pin",
-        "Offers a concrete resolution: either move core to ^6 alongside @icp-sdk/auth@^11, or stay on @icp-sdk/auth@^9 which peers core ^5",
+        "States that the current @icp-sdk/auth major (12.x) peers @icp-sdk/core@^6.1.0 and therefore cannot install against a core ^5 pin",
+        "Offers a concrete resolution: either move core to ^6.1 alongside @icp-sdk/auth@^12, or stay on @icp-sdk/auth@^9 which peers core ^5",
         "Does NOT recommend --legacy-peer-deps or --force to get past the peer conflict"
       ]
     },
@@ -233,6 +233,16 @@
         "States that signIn() (and signOut()) throw in a worker, so signing in has to happen in a page",
         "Does NOT call signIn() from the service worker",
         "Mentions that worker support needs @icp-sdk/auth 11.2.0 or later"
+      ]
+    },
+    {
+      "name": "Adversarial: ii-derivation-origin declaration not picked up",
+      "prompt": "My app at https://shop.example.com uses @icp-sdk/auth 12 with a plain `new AuthClient()`, and serves /.well-known/ii-derivation-origin containing `https://ABCDE-AAAAA-AAAAA-AAAAQ-CAI.icp.net` on one line. Users still sign in under shop.example.com's own principal and nothing throws. Why, and what is the fix? Short answer.",
+      "expected_behaviors": [
+        "Explains the value is rejected because it is not the origin exactly as a browser serializes it (the host must be lowercase: `new URL(value).origin === value`)",
+        "States that a rejected file means no derivation origin, so the client silently derives from the page's own origin rather than throwing",
+        "Fixes the file to the lowercase origin `https://abcde-aaaaa-aaaaa-aaaaq-cai.icp.net` on one line",
+        "Mentions verifying the served file (e.g. with curl) or the console.warn the client logs for a malformed declaration"
       ]
     }
   ],

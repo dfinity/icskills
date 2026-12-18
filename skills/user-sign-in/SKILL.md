@@ -18,7 +18,7 @@ Internet Identity (II) is the Internet Computer's native authentication system. 
 
 ## Prerequisites
 
-- `@icp-sdk/auth@^11` with `@icp-sdk/core@^6`. **Pin both majors together.** auth 11 and 10 peer `@icp-sdk/core@^6`; auth 9 peers `^5`.
+- `@icp-sdk/auth@^12` with `@icp-sdk/core@^6.1`. **Pin both majors together.** auth 12 peers `@icp-sdk/core@^6.1.0`, so a project on core 6.0.x upgrades core to 6.1; auth 11 and 10 peer `@icp-sdk/core@^6`; auth 9 peers `^5`.
 
 ## Canister IDs
 
@@ -229,6 +229,8 @@ A custom domain is a second origin, so left alone it is a second set of users. K
 const authClient = new AuthClient({ derivationOrigin: "https://<canister-id>.icp.net" });
 ```
 
+Or, with `@icp-sdk/auth` >= 12, declare it without code: serve `https://<canister-id>.icp.net` in `/.well-known/ii-derivation-origin` on the domain and build a plain `new AuthClient()`. The file's rules are under "Both directions" below.
+
 2. The canister origin serves `/.well-known/ii-alternative-origins`:
 
 ```json
@@ -267,14 +269,21 @@ Canister ids differ per environment, so the primary origin does too. Bake it at 
 
 ### Both directions
 
-Two well-known documents describe the same relation from opposite ends, and they have different readers:
+Two well-known documents describe the same relation from opposite ends:
 
-| Document | Served at | Says | Read by |
+| Document | Served at | Says | Used for |
 |---|---|---|---|
-| `ii-alternative-origins` | the primary origin | who may derive against me | Internet Identity, validating `derivationOrigin` |
-| `ii-derivation-origin` | every app origin | which origin I derive from | an agent, which has no constructor to read |
+| `ii-alternative-origins` | the primary origin | who may derive against me | validating `derivationOrigin` |
+| `ii-derivation-origin` | every app origin | which origin I derive from | sign-in when the app passes no `derivationOrigin` (`@icp-sdk/auth` >= 12), and an agent acting for the user |
 
-II never reads the second: a browser passes `derivationOrigin` directly. It exists because an agent acting for the user has only a URL. Its body is the canonical `https://host` on one line, it is omitted when an app derives for its own visible origin, and **it must agree with what the client passes.** A missing or stale file hands an agent a different principal than the browser gives the same user, with no error.
+With `@icp-sdk/auth` >= 12 and no `derivationOrigin` passed to `AuthClient`, the origin the page's own origin declares in `/.well-known/ii-derivation-origin` is the derivation origin for sign-in, attributes, notification consent and an SSO client's authorize URL. Serving the file is the way to set the derivation origin without code. An agent acting for the user, which has only a URL, uses the same file. It is omitted when an app derives for its own visible origin, and **when the app also passes `derivationOrigin`, the two must agree.** A missing or stale file hands an agent a different principal than the browser gives the same user, with no error.
+
+- **Body:** exactly one origin on one line; a trailing `/` and surrounding whitespace are ignored. It must be the origin exactly as a browser serializes it, `new URL(value).origin === value`. `https://EXAMPLE.com`, `https://app.example.com:443`, a path, a query, a fragment or a second line are not accepted.
+- **Where:** on every origin the app is served from, each serving its own copy.
+- **Explicit option wins.** A `derivationOrigin` passed to `AuthClient` is used as is, and the file plays no part.
+- **A broken file fails silently.** A missing file (404 or 410), a body that is not one origin (such as an SPA serving `index.html` at every path), a failed request or no answer within 3 seconds all mean no derivation origin: sign-in uses the page's own origin, without throwing and without disabling sign-in. A short body that is not a valid origin logs a `console.warn` naming the rule; an HTML body logs nothing. Check the served file with `curl -s https://<app-origin>/.well-known/ii-derivation-origin` on every origin before the app has users.
+- **When a change takes effect.** A returning visitor's sign-in does not wait for the file, and a changed or removed declaration takes effect on the following page load.
+- **Popups.** Sign-in popups still open within the user's click; the app does nothing for this.
 
 Do not read `ii-alternative-origins` to discover the derivation origin. It is the inverse relation and there is no reverse lookup; used backwards it yields a plausible wrong principal rather than a failure.
 
