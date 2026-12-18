@@ -225,7 +225,7 @@ With a plain `new AuthClient()` on `@icp-sdk/auth` >= 12, sign-in uses the origi
 https://<canister-id>.icp.net
 ```
 
-- **Body:** one origin on one line, exactly as a browser serializes it (`new URL(value).origin === value`); a trailing `/` and surrounding whitespace are ignored. `https://EXAMPLE.com`, `https://app.example.com:443`, a path, a query, a fragment or a second line are not accepted.
+- **Body:** one origin on one line, exactly as a browser serializes it (`new URL(value).origin === value`): no trailing `/`, path, query or fragment, a lowercase host and no default port.
 - **Where:** on every origin the app is served from. A canister serves the same files on its address and on every domain pointed at it, so one file covers them.
 - **A missing or malformed file is ignored:** sign-in uses the page's own origin, without an error; a short malformed body logs a `console.warn`. Check it with `curl -s https://<app-origin>/.well-known/ii-derivation-origin`.
 - A returning visitor's sign-in does not wait for the file, and a changed or removed declaration takes effect on the following page load.

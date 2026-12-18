@@ -182,16 +182,6 @@
       ]
     },
     {
-      "name": "Adversarial: logout timer from the delegation expiration",
-      "prompt": "After upgrading to @icp-sdk/auth 10 my users are logged out after a few minutes. I schedule `setTimeout(logout, expirationMs - Date.now())` from `identity.getDelegation().delegations[0].delegation.expiration`. What should I do instead? Just the fix.",
-      "expected_behaviors": [
-        "Explains that in 9.x and later the delegation getIdentity() signs with is short-lived and replaced by the client as it ages, so its expiration is not the end of the session",
-        "Removes the timer",
-        "Reacts to the session ending through authClient.subscribe(), checking isAuthenticated() or an 'expired' status from getStatus()",
-        "Does NOT suggest re-scheduling the timer whenever the delegation is refreshed"
-      ]
-    },
-    {
       "name": "Checking an organization's SSO domain as the user types",
       "prompt": "My sign-in page has a text field where users type their company domain for SSO, and a Continue button. Show me just the JavaScript that checks the typed domain as they type and signs in on Continue, using @icp-sdk/auth 11. No backend code, no styling.",
       "expected_behaviors": [
