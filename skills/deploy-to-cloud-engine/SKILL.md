@@ -422,7 +422,7 @@ It answers `(variant { ok })`, or `err` with the reason.
 
 - Every asset canister on certified-assets **v1.1.0-beta.5** or later, built from the release's own recipe: `recipe.type: https://github.com/dfinity/certified-assets/releases/download/v1.1.0-beta.5/recipe.hbs` with `sha256: 9a077e063b0f3090de860bf453f6cece0d04f4120c0718d7bcebc29e43cc2a43`. `@dfinity/static-site` v1.0.0, the registry's latest, lacks the method. Add a `_preserve` file for the three files.
 - Every other canister, backends included, implements `on_config_update`: it accepts the call only from the engine-operator's id and answers `Ok`, even when it has no use for the config. The engine does not make itself a controller of a backend.
-- The frontend reads `derivationOrigin` from `/.well-known/ii-derivation-origin` at page load, and keeps sign-in disabled until it has a non-empty value: falling back to the page's own origin signs the person in as another user. Load it and build the `AuthClient` inside an async function called from the app's startup or a lifecycle hook, never with a top-level `await` (Vite 6 and earlier reject it): copy the snippet in `references/engine-config.md`.
+- The frontend builds a plain `new AuthClient()` (no `derivationOrigin`) on `@icp-sdk/auth` >= 12, so sign-in uses the origin the canister writes to `/.well-known/ii-derivation-origin`. Check once that it is served before the app has users: `references/engine-config.md`.
 
 `references/engine-config.md` has the recipe, the Candid, a backend example and how to check each canister's state.
 
@@ -554,9 +554,9 @@ On an engine this is the address of the app's **main canister** (`main_canister`
 
 Build the value from the canister id, **not** from the app's address (`base_url`, or `__META_BASE_URL`). The two match only while that address still points at the canister address. Pointing it at a custom domain is normal and supported (see the icon notes above), and the two then differ. A custom domain is the one value that must never become the derivation origin.
 
-**Do this before the app has users, not after.** A domain that has already collected sign-ins cannot be repointed at a derivation origin without orphaning every account created under it. If the app might ever get a custom domain, set `derivationOrigin` on the first deploy even while the canister address is the only origin — it costs nothing then and cannot be applied retroactively without losing accounts.
+**Do this before the app has users, not after.** A domain that has already collected sign-ins cannot be repointed at a derivation origin without orphaning every account created under it. If the app might ever get a custom domain, put the derivation origin in place on the first deploy even while the canister address is the only origin — it costs nothing then and cannot be applied retroactively without losing accounts.
 
-On certified-assets v1.1.0-beta.5 or later the frontend canister writes that value to `/.well-known/ii-derivation-origin` itself, from the engine's config (above). Read it from there at page load instead of building it into the code, and do not ship the file: see `references/engine-config.md`. An agent reads the file to sign in as the user.
+On certified-assets v1.1.0-beta.5 or later the frontend canister writes that value to `/.well-known/ii-derivation-origin` itself, from the engine's config (above). Do not ship the file and do not build the value into the code: with a plain `new AuthClient()` on `@icp-sdk/auth` >= 12, sign-in uses the origin the file declares. An agent reads the file to sign in as the user.
 
 A suite whose apps share one sign-in derives every app from the suite's sign-in canister instead of each app's own. The canister then writes the sign-in canister's address to the same file, so the same code follows the suite without a rebuild.
 

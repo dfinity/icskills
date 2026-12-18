@@ -27,7 +27,7 @@ Examples use [OISY](https://oisy.com) (`https://oisy.com/sign`), but nothing her
 | ICRC-29 | Popup transport over `postMessage` | `PostMessageTransport` |
 | ICRC-49 | Execute a canister call | `SignerAgent` (or `callCanister`, the raw primitive) |
 | ICRC-94 | Browser-extension discovery | `BrowserExtensionTransport.discover` |
-| ICRC-167 | Top-level redirect transport | `UrlTransport` (**new in signer 6**) |
+| ICRC-167 | Top-level redirect transport | `UrlTransport` |
 
 ## What the model is
 
@@ -45,10 +45,10 @@ That is the whole shape, and it is what makes wallet integration appropriate for
 ## Prerequisites
 
 ```bash
-npm i '@icp-sdk/signer@^6' '@icp-sdk/core@^6'
+npm i '@icp-sdk/signer@^7' '@icp-sdk/core@^6.1'
 ```
 
-Add `@icp-sdk/canisters@^4` if you call ICP/ICRC ledgers (it brings `@dfinity/utils@^5` as a peer). Pin `@icp-sdk/core` to `^6`: signer 6 peers it, and so do `@icp-sdk/auth@^10` and `@icp-sdk/canisters@^4`.
+Add `@icp-sdk/canisters@^4` if you call ICP/ICRC ledgers (it brings `@dfinity/utils@^5` as a peer). Pin `@icp-sdk/core` to `^6.1`: signer 7 peers `@icp-sdk/core@^6.1.0` (`SignerAgent` needs core 6.1), so a project on core 6.0.x upgrades core. `@icp-sdk/canisters@^4` peers `@icp-sdk/core@^6` and `@icp-sdk/auth@^12` peers `^6.1.0`, so both install alongside it.
 
 The transport URL must be a **secure context** — HTTPS, `localhost`, or `127.0.0.1`.
 
@@ -71,6 +71,8 @@ const signer = new Signer({
   transport: new PostMessageTransport({ url: 'https://oisy.com/sign' })
 });
 ```
+
+`url` on `PostMessageTransport` and `UrlTransport` is a `string | Promise<string>`, for a wallet URL the app resolves at runtime. With a pending `url`, `PostMessageTransport` still opens the popup within the click (a blank window that navigates once the URL resolves), and `UrlTransport` waits for the URL before navigating. `Signer` accepts `derivationOrigin: string | Promise<string | undefined>`; once it resolves, it is added to every request.
 
 ### Extension (ICRC-94)
 
@@ -431,7 +433,7 @@ Two failures do not arrive as the class you would expect, and they call for oppo
 
 10. **Top-level `await` in wallet code.** Every call here is async, and with `PostMessageTransport` a module-load `await` opens the popup outside a user gesture, which the transport rejects — pitfall 1. Wrap those calls in functions the UI invokes. `UrlTransport` is the exception, and the reverse: it navigates the top level rather than opening a popup, has no gesture check, and its flow *must* re-run on the callback-route load so the journal can replay — requiring a click there would break it. Either way, do not rely on the build to catch a stray top-level `await`: Vite ≤5 defaulted to `es2020` and rejected it outright, while Vite 6+ defaults to `baseline-widely-available` and allows it.
 
-11. **`@icp-sdk/canisters@^3` with `@icp-sdk/signer@^6`.** They cannot coexist — canisters 3 peers `@icp-sdk/core@^5` or older, signer 6 peers `^6`, so `npm install` fails with `ERESOLVE`. Move to `@icp-sdk/canisters@^4` and `@dfinity/utils@^5`. Do not reach for `--legacy-peer-deps`: it skips the peer check and installs the mismatched pair anyway, so the incompatibility surfaces at runtime instead of at install time.
+11. **`@icp-sdk/canisters@^3` with `@icp-sdk/signer@^7`.** They cannot coexist — canisters 3 peers `@icp-sdk/core@^5` or older, signer 7 peers `^6.1.0`, so `npm install` fails with `ERESOLVE`. Move to `@icp-sdk/canisters@^4` and `@dfinity/utils@^5`. Do not reach for `--legacy-peer-deps`: it skips the peer check and installs the mismatched pair anyway, so the incompatibility surfaces at runtime instead of at install time.
 
 12. **Treating an account as just a principal.** `getAccounts()` returns `{ owner, subaccount? }` — an `IcrcAccount`. The subaccount is usually absent, because signers commonly offer only the default one, so code that assumes a bare principal works until it meets a signer that does not. Carry the account whole and let the library helpers do the rest: **compare** with `encodeIcrcAccount()` and never `owner` alone (that encoding normalizes the default subaccount, so the same principal with a *different* one is correctly a different account), **persist** with `encodeIcrcAccount()` / `decodeIcrcAccount()`, and **send** with `from_subaccount` for the sender plus `toCandidAccount()` for the recipient. `SignerAgent` is the exception — its `account` is a `Principal`, which is why the subaccount travels in the ledger call arguments instead.
 
