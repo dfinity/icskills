@@ -40,7 +40,7 @@ Both IDs are identical on mainnet and on a local network. Hardcode them.
 7. **Getting `2vxsx-fae` as the principal.** That is the anonymous principal: authentication silently failed. Usual causes: a wrong `authorizeUrl` (especially missing `/authorize`), an unhandled `signIn()` rejection, or reading the identity before `signIn()` resolved. `getIdentity()` throws `SessionNotHeldError` (not an anonymous identity) when a sign-in exists that this origin holds no credential for.
 8. **Passing the principal as an argument.** The backend reads the caller from the IC protocol: `msg.caller` in Motoko, `ic_cdk::api::msg_caller()` in Rust. An argument is whatever the caller typed and proves nothing. Role guards and anonymous-principal rejection are in the `canister-security` skill.
 9. **Letting the first origin with users be one you can lose.** The origin an account is created under is permanent, so settle whether this app will have siblings before it has users: see "Your app's identity is its primary origin". What is *not* a mistake: setting `derivationOrigin` to the origin you are already served at is a validated no-op, not an error. II compares the two in canonical form and skips validation entirely, which is also why `ic0.app`, `icp0.io` and `icp.net` are interchangeable and a single-origin app needs no configuration at all.
-10. **Sharing a cookie domain without a shared `derivationOrigin`.** A cookie does not produce a shared principal: without one primary origin authorized for every subdomain, the shared record names an account the reading origin can never hold, and `/reauth` bounces the user forever. Elect the primary origin first, then load `single-sign-in`.
+10. **Sharing a cookie domain without a shared derivation origin.** A cookie does not produce a shared principal: without one primary origin authorized for every subdomain, the shared record names an account the reading origin can never hold, and `/reauth` bounces the user forever. Elect the primary origin first, then load `single-sign-in`.
 11. **A silent re-issue without `hint`, on the default transport, or to an undeclared callback.** `prompt: 'none'` without `hint` fails with `InteractionRequiredError` (`reason` `account_selection_required`) when II holds more than one session, and with no user gesture it needs `transport: 'redirect'` to a route declared in `/.well-known/ii-auth-callbacks`. The `single-sign-in` skill builds this `/reauth` route.
 12. **Serving `/.well-known/ii-app-metadata` on the wrong origin, without CORS, or with one bad field.** One invalid field invalidates the whole document. See "App metadata on the sign-in screen".
 13. **Calling `signIn()` in a worker, or awaiting `ready()` in a page.** A worker only reads the sign-in, and `signIn()` and `signOut()` throw there. A page never needs `ready()`. See "In a web or service worker".
@@ -206,9 +206,9 @@ The organization's own side of this, which is the OIDC client, the `ii-openid-co
 
 ## Your app's identity is its primary origin
 
-Internet Identity derives a principal per origin. Nothing in the sign-in flow above sets one, and that is correct: with no `derivationOrigin`, principals derive from the origin you are served at, which for a new app is its canister address. You already have an app identity, and it is already anchored on something nobody can take away.
+Internet Identity derives a principal per origin. Nothing in the sign-in flow above sets one, and that is correct: with no derivation origin, principals derive from the origin you are served at, which for a new app is its canister address. You already have an app identity, and it is already anchored on something nobody can take away.
 
-You reach for `derivationOrigin` only when that stops being enough, which happens in exactly two situations: the app gains a second origin, usually a custom domain, or it gains a sibling app whose users have to be the same people. Both are below.
+You set a derivation origin only when that stops being enough, which happens in exactly two situations: the app gains a second origin, usually a custom domain, or it gains a sibling app whose users have to be the same people. Both are below.
 
 ### Decide before your first sign-in
 
@@ -219,19 +219,32 @@ The origin an account is created under cannot be changed afterwards: repointing 
 
 You do not need to know what the suite will contain. The `ii-alternative-origins` list grows as each app ships; what cannot change is which origin the list lives on.
 
-### Adding a domain
+### Setting the derivation origin
 
-A custom domain is a second origin, so left alone it is a second set of users. Keep the identity on the canister address and let the domain derive against it.
+Serve it in `/.well-known/ii-derivation-origin` and keep the plain `new AuthClient()` from the sign-in flow above (`@icp-sdk/auth` >= 12). Sign-in, attributes, notification consent and an SSO client's authorize URL then use the origin the page's own origin declares there, and an agent acting for the user, which has only a URL, reads the same file:
 
-1. The domain passes `derivationOrigin`; the canister origin does not:
+```
+https://<canister-id>.icp.net
+```
+
+- **Body:** exactly one origin on one line; a trailing `/` and surrounding whitespace are ignored. It must be the origin exactly as a browser serializes it, `new URL(value).origin === value`. `https://EXAMPLE.com`, `https://app.example.com:443`, a path, a query, a fragment or a second line are not accepted.
+- **Where:** every origin the app is served from. A canister serves the same files on its canister address and on every custom domain pointed at it, so one file covers all of them; on the address it names, it simply names itself.
+- **A missing or malformed file is ignored:** sign-in then uses the page's own origin, without an error; a short malformed body logs a `console.warn`. Check the served file with `curl -s https://<app-origin>/.well-known/ii-derivation-origin`.
+- **When a change takes effect.** A returning visitor's sign-in does not wait for the file, and a changed or removed declaration takes effect on the following page load.
+
+The manual alternative is passing the value to the client, and below `@icp-sdk/auth` 12 it is the only one. A passed value wins and the file plays no part, so serve the file with the same value anyway for agents acting for the user:
 
 ```javascript
 const authClient = new AuthClient({ derivationOrigin: "https://<canister-id>.icp.net" });
 ```
 
-Or, with `@icp-sdk/auth` >= 12, declare it without code: serve `https://<canister-id>.icp.net` in `/.well-known/ii-derivation-origin` on the domain and build a plain `new AuthClient()`. The file's rules are under "Both directions" below.
+### Adding a domain
 
-2. The canister origin serves `/.well-known/ii-alternative-origins`:
+A custom domain is a second origin, so left alone it is a second set of users. Keep the identity on the canister address and let the domain derive against it. The app's canister serves both documents, on its address and on the domain alike:
+
+1. `/.well-known/ii-derivation-origin` holds the canister address, `https://<canister-id>.icp.net` ("Setting the derivation origin" above).
+
+2. `/.well-known/ii-alternative-origins` lists the domain:
 
 ```json
 { "alternativeOrigins": ["https://shop.example.com"] }
@@ -261,11 +274,11 @@ Three properties make a good primary origin:
 
 The user sees their own app's origin, not the primary one: II shows the origin being signed in to and reads only the name, description and logo from the primary origin.
 
-Electing the origin is the whole of the decision; the rest of a single sign-in across the suite is a build. The cookie record, the `/reauth` route and the per-app `ii-auth-callbacks` document are in the `single-sign-in` skill, which assumes this section is already settled.
+Every app's canister serves the primary origin in its `/.well-known/ii-derivation-origin`, and the primary origin lists every app origin in its `ii-alternative-origins`. Electing the origin is the whole of the decision; the rest of a single sign-in across the suite is a build. The cookie record, the `/reauth` route and the per-app `ii-auth-callbacks` document are in the `single-sign-in` skill, which assumes this section is already settled.
 
 ### Per environment
 
-Canister ids differ per environment, so the primary origin does too. Bake it at build time from the environment's manifest rather than hardcoding one. Principals differ across environments as a result, which is expected.
+Canister ids differ per environment, so the primary origin does too. Write `ii-derivation-origin` at deploy time from the environment's manifest rather than hardcoding one. Principals differ across environments as a result, which is expected.
 
 ### Both directions
 
@@ -273,16 +286,10 @@ Two well-known documents describe the same relation from opposite ends:
 
 | Document | Served at | Says | Used for |
 |---|---|---|---|
-| `ii-alternative-origins` | the primary origin | who may derive against me | validating `derivationOrigin` |
-| `ii-derivation-origin` | every app origin | which origin I derive from | sign-in when the app passes no `derivationOrigin` (`@icp-sdk/auth` >= 12), and an agent acting for the user |
+| `ii-alternative-origins` | the primary origin | who may derive against me | validating the derivation origin |
+| `ii-derivation-origin` | every app origin | which origin I derive from | sign-in (`@icp-sdk/auth` >= 12) and an agent acting for the user |
 
-With `@icp-sdk/auth` >= 12 and no `derivationOrigin` passed to `AuthClient`, the origin the page's own origin declares in `/.well-known/ii-derivation-origin` is the derivation origin for sign-in, attributes, notification consent and an SSO client's authorize URL. Serving the file is the way to set the derivation origin without code. An agent acting for the user, which has only a URL, uses the same file. It is omitted when an app derives for its own visible origin, and **when the app also passes `derivationOrigin`, the two must agree.**
-
-- **Body:** exactly one origin on one line; a trailing `/` and surrounding whitespace are ignored. It must be the origin exactly as a browser serializes it, `new URL(value).origin === value`. `https://EXAMPLE.com`, `https://app.example.com:443`, a path, a query, a fragment or a second line are not accepted.
-- **Where:** on every origin the app is served from, each serving its own copy.
-- **Explicit option wins.** A `derivationOrigin` passed to `AuthClient` is used as is, and the file plays no part.
-- **A missing or malformed file is ignored:** sign-in then uses the page's own origin, without an error; a short malformed body logs a `console.warn`. Check the served file with `curl -s https://<app-origin>/.well-known/ii-derivation-origin`.
-- **When a change takes effect.** A returning visitor's sign-in does not wait for the file, and a changed or removed declaration takes effect on the following page load.
+When an app also passes `derivationOrigin`, the two must agree: a stale file hands an agent a different principal than the browser gives the same user, with no error.
 
 Do not read `ii-alternative-origins` to discover the derivation origin. It is the inverse relation and there is no reverse lookup; used backwards it yields a plausible wrong principal rather than a failure.
 
@@ -346,7 +353,11 @@ Missing, unreachable, or invalid metadata never blocks sign-in. Publishing it ve
 
 ## Older `@icp-sdk/auth` majors
 
-This skill targets `@icp-sdk/auth` 11.x. On an older major the same flow differs as follows.
+This skill targets `@icp-sdk/auth` 12.x. On an older major the same flow differs as follows.
+
+### 11.x and earlier
+
+`AuthClient` does not read `/.well-known/ii-derivation-origin`: pass `derivationOrigin` to set a derivation origin, and keep serving the file for agents. Every older major below shares this.
 
 ### 11.1.x and earlier
 
