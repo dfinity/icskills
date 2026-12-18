@@ -206,20 +206,20 @@ The organization's own side of this, which is the OIDC client, the `ii-openid-co
 
 ## Your app's identity is its primary origin
 
-Internet Identity derives a principal per origin. By default that is the origin the app is served at, for a new app its canister address, which nobody can take away. Set a derivation origin only when the app gains a second origin (usually a custom domain) or a sibling app whose users must be the same people.
+Internet Identity derives a principal per origin: by default the origin the app is served at, for a new app its canister address. Declare that origin in `/.well-known/ii-derivation-origin` from the first deploy, even with a single origin. Principals then stay with the canister address when a domain is added, and an agent acting for the user can find them. The `ic0.app`, `icp0.io` and `icp.net` spellings of one canister address are already one origin: they never need the file, `derivationOrigin` or `ii-alternative-origins`.
 
 ### Decide before your first sign-in
 
 The origin an account is created under cannot change afterwards: repointing it orphans every account made there. So the question to settle before shipping is not "do I have a custom domain yet" but **is this one app, or the first of several?**
 
-- **One app.** Nothing to do. The canister address is the identity, now and later. Adding a domain later is handled below and costs nothing.
-- **The first of several.** Create the canister that will serve the primary origin before the first app ships, and point that app at it from its first deploy.
+- **One app.** Declare its own canister address. The canister address is the identity, now and later. Adding a domain later is handled below and costs nothing.
+- **The first of several.** Create the canister that will serve the primary origin before the first app ships, and declare its address in every app from the first deploy.
 
 You do not need to know what the suite will contain. The `ii-alternative-origins` list grows as each app ships; what cannot change is which origin the list lives on.
 
-### Setting the derivation origin
+### The `ii-derivation-origin` file
 
-Serve it in `/.well-known/ii-derivation-origin` and keep the plain `new AuthClient()` (`@icp-sdk/auth` >= 12): sign-in uses the origin declared there.
+With a plain `new AuthClient()` on `@icp-sdk/auth` >= 12, sign-in uses the origin declared here. The file holds one line:
 
 ```
 https://<canister-id>.icp.net
@@ -240,7 +240,7 @@ const authClient = new AuthClient({ derivationOrigin: "https://<canister-id>.icp
 
 A custom domain is a second origin, so left alone it is a second set of users. Keep the identity on the canister address and let the domain derive against it. The canister serves both documents, on its address and on the domain:
 
-1. `/.well-known/ii-derivation-origin` holds the canister address, `https://<canister-id>.icp.net`.
+1. `/.well-known/ii-derivation-origin` already declares the canister address, `https://<canister-id>.icp.net`, on both.
 
 2. `/.well-known/ii-alternative-origins` lists the domain:
 
