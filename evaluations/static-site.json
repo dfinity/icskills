@@ -120,6 +120,16 @@
         "Notes this is discouraged: if possible put the file in `dir` (have the build write it), and a kept file makes the state hash no longer reproducible from source",
         "Does NOT use AssetManager or the legacy asset canister's store/commit_batch API"
       ]
+    },
+    {
+      "name": "Upgrading a v1.1.0 beta canister that takes on_config_update",
+      "prompt": "Our frontends run certified-assets v1.1.0-beta.4. Our own admin canister calls their `on_config_update`, sending `derivation_origin = opt record { domain = opt \"example.com\" }` as beta.4 expects. I want to move the frontends to `@dfinity/static-site@v1.1.0`. What breaks, and in what order do I do it? Short answer, no access protection or governance.",
+      "expected_behaviors": [
+        "Says a v1.1.0 canister still accepts the old call but reads no derivation origin, so it deletes its `/.well-known/ii-derivation-origin`",
+        "Says the admin canister must send `derivation_origin` as `opt text` (a bare hostname such as \"example.com\"), and that once the frontends are upgraded the config is sent again in that shape (a beta canister reads the new shape as no derivation origin too, so neither order alone is enough)",
+        "Says `icp deploy` stops at the Candid compatibility check when upgrading from beta.4, and that `icp deploy --yes` is safe for this upgrade because the canister's state is unchanged",
+        "Does NOT tell the user to reinstall (`--mode reinstall`) the canisters"
+      ]
     }
   ],
   "trigger_evals": {
