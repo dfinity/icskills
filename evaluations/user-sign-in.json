@@ -237,11 +237,11 @@
     },
     {
       "name": "Custom domain: declare the derivation origin with the file",
-      "prompt": "My app's frontend canister is abcde-aaaaa-aaaaa-aaaaq-cai and I'm pointing https://shop.example.com at it. It uses @icp-sdk/auth 12 with `new AuthClient()`. What do I add so users keep the same principal on both addresses? Just the files and client code, no DNS steps.",
+      "prompt": "My app's frontend canister is abcde-aaaaa-aaaaa-aaaaq-cai and I'm pointing https://shop.example.com at it. It uses @icp-sdk/auth 12.1 with `new AuthClient({ derivationOriginFile: 'required' })`. What do I add so users keep the same principal on both addresses? Just the files and client code, no DNS steps.",
       "expected_behaviors": [
         "Serves `/.well-known/ii-derivation-origin` containing exactly `https://abcde-aaaaa-aaaaa-aaaaq-cai.icp.net` from the canister, which covers both the canister address and the domain",
         "Serves `/.well-known/ii-alternative-origins` on the canister listing `https://shop.example.com`",
-        "Keeps the plain `new AuthClient()`; passing `derivationOrigin` is at most mentioned as an alternative",
+        "Keeps the client as it is (`derivationOriginFile: 'required'`, no `derivationOrigin`); passing `derivationOrigin` is at most mentioned as an alternative",
         "Does NOT make the custom domain the derivation origin"
       ]
     }

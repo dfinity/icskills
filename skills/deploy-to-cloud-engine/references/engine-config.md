@@ -9,7 +9,7 @@ This holds for **every app**, in a suite or not: a frontend and a backend record
 
 1. Every asset canister runs certified-assets **v1.1.0-beta.5** or later, with a `_preserve` file (below).
 2. Every other canister of the app, backends included, implements `on_config_update` (below). A backend with no use for the config still implements it and answers `Ok`.
-3. The frontend builds a plain `new AuthClient()` with `@icp-sdk/auth` >= 12, so sign-in uses the origin declared in `/.well-known/ii-derivation-origin` (below).
+3. The frontend builds its client with `derivationOriginFile: 'required'` on `@icp-sdk/auth` >= 12.1, so sign-in only ever uses the origin declared in `/.well-known/ii-derivation-origin` (below).
 
 A canister without `on_config_update` shows `unsupported`. For an asset canister of an app in no suite, the engine then falls back to writing its `ic-domains` and `ii-alternative-origins` itself with `upload_asset`. Do not build new apps on that fallback: `on_config_update` is the way the engine configures apps.
 
@@ -95,17 +95,17 @@ Between steps 1 and 3 a page that reads `/.well-known/ii-derivation-origin` find
 
 ## Sign in with the written derivation origin
 
-Build the `AuthClient` with no `derivationOrigin` option, on `@icp-sdk/auth` >= 12 (`@icp-sdk/core` >= 6.1):
+On an engine the client **must** pass `derivationOriginFile: 'required'`, with no `derivationOrigin` option, on `@icp-sdk/auth` >= 12.1 (`@icp-sdk/core` >= 6.1):
 
 ```ts
 import { AuthClient } from "@icp-sdk/auth/client";
 
-const authClient = new AuthClient();
+const authClient = new AuthClient({ derivationOriginFile: "required" });
 ```
 
-With no `derivationOrigin` passed, sign-in uses the origin declared in `/.well-known/ii-derivation-origin`, which the canister writes from the engine's config. Do not fetch the file or build the value into the code: the same code works in and out of a suite, and follows the app into a suite without a rebuild.
+Sign-in then only ever uses the origin declared in `/.well-known/ii-derivation-origin`, which the canister writes from the engine's config. Without a declared origin, `signIn()` rejects with `DerivationOriginNotDeclaredError` instead of signing the person in under another principal. Do not fetch the file or build the value into the code: the same code works in and out of a suite, and follows the app into a suite without a rebuild.
 
-Before the app has users, check the file once: `curl -s https://<app-address>/.well-known/ii-derivation-origin` returns the main canister's `https://<main-canister-id>.icp.net` (in a suite, the sign-in canister's). Without it, sign-in uses the address the person is on, which in a suite or at a custom domain is another user.
+Before the app has users, check the file once: `curl -s https://<app-address>/.well-known/ii-derivation-origin` returns the main canister's `https://<main-canister-id>.icp.net` (in a suite, the sign-in canister's). Without it, sign-in is unavailable until the file is served.
 
 Internet Identity gives the same principal for `icp.net`, `icp0.io` and `ic0.app`, but attributes carry the origin with the spelling the file declares.
 

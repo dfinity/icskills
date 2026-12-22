@@ -18,7 +18,7 @@ Internet Identity (II) is the Internet Computer's native authentication system. 
 
 ## Prerequisites
 
-- `@icp-sdk/auth@^12` with `@icp-sdk/core@^6.1`. **Pin both majors together:** auth 12 needs core `^6.1`, auth 11 and 10 need `^6`, auth 9 needs `^5`.
+- `@icp-sdk/auth@^12.1` with `@icp-sdk/core@^6.1`. **Pin both majors together:** auth 12 needs core `^6.1`, auth 11 and 10 need `^6`, auth 9 needs `^5`.
 
 ## Canister IDs
 
@@ -82,9 +82,10 @@ import { safeGetCanisterEnv } from "@icp-sdk/core/agent/canister-env";
 // The ic_env cookie carries the root key and canister IDs, locally and on mainnet.
 const canisterEnv = safeGetCanisterEnv();
 
-// Mainnet II is the default. derivationOrigin, openIdProvider, ssoDomain,
+// Mainnet II is the default. The page publishes /.well-known/ii-derivation-origin
+// ("Your app's identity is its primary origin"). openIdProvider, ssoDomain,
 // stateStorage, transport, prompt, and hint are also constructor options.
-const authClient = new AuthClient();
+const authClient = new AuthClient({ derivationOriginFile: "required" });
 
 async function signIn() {
   try {
@@ -219,7 +220,7 @@ You do not need to know what the suite will contain. The `ii-alternative-origins
 
 ### The `ii-derivation-origin` file
 
-With a plain `new AuthClient()` on `@icp-sdk/auth` >= 12, sign-in uses the origin declared here. The file holds one line:
+The file holds one line:
 
 ```
 https://<canister-id>.icp.net
@@ -227,10 +228,21 @@ https://<canister-id>.icp.net
 
 - **Body:** one origin on one line, exactly as a browser serializes it (`new URL(value).origin === value`): no trailing `/`, path, query or fragment, a lowercase host and no default port.
 - **Where:** on every origin the app is served from. A canister serves the same files on its address and on every domain pointed at it, so one file covers them.
-- **A missing or malformed file is ignored:** sign-in uses the page's own origin, without an error; a short malformed body logs a `console.warn`. Check it with `curl -s https://<app-origin>/.well-known/ii-derivation-origin`.
-- A returning visitor's sign-in does not wait for the file, and a changed or removed declaration takes effect on the following page load.
 
-Alternatively pass it to the client, the only way below `@icp-sdk/auth` 12. A passed value wins over the file; keep the file in step for agents acting for the user.
+Build the client with `derivationOriginFile: 'required'` (`@icp-sdk/auth` >= 12.1), so sign-in only ever uses the declared origin:
+
+```javascript
+const authClient = new AuthClient({ derivationOriginFile: "required" });
+```
+
+With `'required'`, a missing or malformed file, or a read that fails or times out, makes `signIn()`, `requestAttributes()` and `requestNotificationConsent()` reject with `DerivationOriginNotDeclaredError` instead of signing the user in under the page's own origin; the next attempt reads the file again. Show it as sign-in being unavailable for now, and check the served file with `curl -s https://<app-origin>/.well-known/ii-derivation-origin`. Once the file has been read, a returning visitor's sign-in does not wait for it, and a changed declaration takes effect on the next page load.
+
+The other values:
+
+- `'optional'` (the default): a missing or malformed file is ignored and sign-in uses the page's own origin, without an error; a short malformed body logs a `console.warn`.
+- `'ignored'`: the file is never requested, and sign-in uses the page's own origin.
+
+The manual alternative is passing the value to the client, and below `@icp-sdk/auth` 12 it is the only one. It cannot be combined with `'required'` or `'ignored'`; keep the file in step for agents acting for the user.
 
 ```javascript
 const authClient = new AuthClient({ derivationOrigin: "https://<canister-id>.icp.net" });
@@ -351,7 +363,11 @@ Missing, unreachable, or invalid metadata never blocks sign-in. Publishing it ve
 
 ## Older `@icp-sdk/auth` majors
 
-This skill targets `@icp-sdk/auth` 12.x. On an older major the same flow differs as follows.
+This skill targets `@icp-sdk/auth` 12.1 and later. On an older version the same flow differs as follows.
+
+### 12.0.x
+
+No `derivationOriginFile`: the client always reads the file as `'optional'` does, so a missing file falls back to the page's own origin. Every older major below shares this.
 
 ### 11.x and earlier
 
