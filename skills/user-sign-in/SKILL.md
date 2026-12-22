@@ -39,7 +39,7 @@ Both IDs are identical on mainnet and on a local network. Hardcode them.
 6. **`shouldFetchRootKey` or `fetchRootKey()` in browser code.** The `ic_env` cookie (set by the frontend canister or the Vite dev server) carries the root key as `IC_ROOT_KEY`: pass it as `rootKey` to `HttpAgent.create()` and leave `host` unset. Fetching the root key at runtime lets a man-in-the-middle substitute a fake one on mainnet.
 7. **Getting `2vxsx-fae` as the principal.** That is the anonymous principal: authentication silently failed. Usual causes: a wrong `authorizeUrl` (especially missing `/authorize`), an unhandled `signIn()` rejection, or reading the identity before `signIn()` resolved. `getIdentity()` throws `SessionNotHeldError` (not an anonymous identity) when a sign-in exists that this origin holds no credential for.
 8. **Passing the principal as an argument.** The backend reads the caller from the IC protocol: `msg.caller` in Motoko, `ic_cdk::api::msg_caller()` in Rust. An argument is whatever the caller typed and proves nothing. Role guards and anonymous-principal rejection are in the `canister-security` skill.
-9. **Letting the first origin with users be one you can lose.** The origin an account is created under is permanent, so settle whether this app will have siblings before it has users: see "Your app's identity is its primary origin". Declaring the origin you are already served at is a harmless no-op, and `ic0.app`, `icp0.io` and `icp.net` count as one origin, so a single-origin app needs no configuration.
+9. **Letting the first origin with users be one you can lose.** The origin an account is created under is permanent, so settle whether this app will have siblings before it has users: see "Your app's identity is its primary origin". Declaring the origin you are already served at is a harmless no-op, and `ic0.app`, `icp0.io` and `icp.net` count as one origin, so a single-origin app needs nothing beyond its own address in the file.
 10. **Sharing a cookie domain without a shared derivation origin.** A cookie does not produce a shared principal: without one primary origin authorized for every subdomain, the shared record names an account the reading origin can never hold, and `/reauth` bounces the user forever. Elect the primary origin first, then load `single-sign-in`.
 11. **A silent re-issue without `hint`, on the default transport, or to an undeclared callback.** `prompt: 'none'` without `hint` fails with `InteractionRequiredError` (`reason` `account_selection_required`) when II holds more than one session, and with no user gesture it needs `transport: 'redirect'` to a route declared in `/.well-known/ii-auth-callbacks`. The `single-sign-in` skill builds this `/reauth` route.
 12. **Serving `/.well-known/ii-app-metadata` on the wrong origin, without CORS, or with one bad field.** One invalid field invalidates the whole document. See "App metadata on the sign-in screen".
@@ -207,7 +207,7 @@ The organization's own side of this, which is the OIDC client, the `ii-openid-co
 
 ## Your app's identity is its primary origin
 
-Internet Identity derives a principal per origin: by default the origin the app is served at, for a new app its canister address. Declare that origin in `/.well-known/ii-derivation-origin` from the first deploy, even with a single origin. Principals then stay with the canister address when a domain is added, and an agent acting for the user can find them. The `ic0.app`, `icp0.io` and `icp.net` spellings of one canister address are already one origin: they never need the file, `derivationOrigin` or `ii-alternative-origins`.
+Internet Identity derives a principal per origin: by default the origin the app is served at, for a new app its canister address. Declare that origin in `/.well-known/ii-derivation-origin` from the first deploy, even with a single origin. Principals then stay with the canister address when a domain is added, and an agent acting for the user can find them. The `ic0.app`, `icp0.io` and `icp.net` spellings of one canister address are already one origin: the spellings never need a second entry in the file, `derivationOrigin` or `ii-alternative-origins`.
 
 ### Decide before your first sign-in
 
@@ -367,7 +367,7 @@ This skill targets `@icp-sdk/auth` 12.1 and later. On an older version the same 
 
 ### 12.0.x
 
-No `derivationOriginFile`: the client always reads the file as `'optional'` does, so a missing file falls back to the page's own origin. Every older major below shares this.
+No `derivationOriginFile`: the client always reads the file as `'optional'` does, so a missing file falls back to the page's own origin.
 
 ### 11.x and earlier
 
