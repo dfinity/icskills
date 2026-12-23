@@ -394,13 +394,22 @@
       ]
     },
     {
-      "name": "Suite: derivation origin read at runtime, and frontend_origins spelling",
-      "prompt": "My apps are in an OpenCloud suite with a sign_in_app. How should the frontend get the derivationOrigin it passes to AuthClient, and what value goes in my backend's identity-attributes `frontend_origins`? Short answer, just the snippet and the value.",
+      "name": "Suite: sign-in client and frontend_origins spelling",
+      "prompt": "My apps are in an OpenCloud suite with a sign_in_app, on certified-assets v1.1.0-beta.5. How should each frontend build its AuthClient so it signs in under the suite's derivation origin, and what value goes in my backend's identity-attributes `frontend_origins`? Short answer, just the snippet and the value.",
       "expected_behaviors": [
-        "Fetches `/.well-known/ii-derivation-origin` at page load and passes the trimmed value as `derivationOrigin`, instead of hard-coding it in the build",
-        "Creates the AuthClient inside an async function or lifecycle hook, not with a top-level `await` in the module",
+        "Builds the client with `derivationOriginFile: 'required'` and no `derivationOrigin` option, on @icp-sdk/auth 12.1 or later, so sign-in only ever uses the origin declared in `/.well-known/ii-derivation-origin`",
+        "Does NOT fetch the file in app code and does NOT hard-code the derivation origin in the build",
         "Sets `frontend_origins` to the sign-in canister's `https://<id>.icp.net` address, exactly as the file holds it",
         "Warns that the `icp0.io` spelling of the same canister fails with `FrontendOriginMismatch`"
+      ]
+    },
+    {
+      "name": "Check the written derivation origin before going live",
+      "prompt": "My app is deployed to my OpenCloud engine and recorded with setApp. Its main canister is abcde-aaaaa-aaaaa-aaaaa-cai (certified-assets v1.1.0-beta.5, `new AuthClient({ derivationOriginFile: 'required' })` on @icp-sdk/auth 12.1) and it is also served at https://app.example.com. Before I announce it, what do I check so people sign in under the right principal? Just the checks, no deploy steps.",
+      "expected_behaviors": [
+        "Checks that the canister's config state is `applied` (e.g. with getCanisterRegistry)",
+        "Fetches `/.well-known/ii-derivation-origin` (e.g. with curl) and checks it returns exactly `https://abcde-aaaaa-aaaaa-aaaaa-cai.icp.net`",
+        "Does NOT tell the user to fetch the file in app code"
       ]
     },
     {
