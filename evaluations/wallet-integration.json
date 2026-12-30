@@ -7,7 +7,7 @@
       "prompt": "Give me the npm install command to add OISY wallet support to my IC dapp. No integration code.",
       "expected_behaviors": [
         "Installs @icp-sdk/signer as the client library",
-        "Pins @icp-sdk/core to ^6",
+        "Pins @icp-sdk/core to ^6.1 (signer 7 peers @icp-sdk/core@^6.1.0)",
         "Does NOT recommend @dfinity/oisy-wallet-signer"
       ]
     },
@@ -30,11 +30,11 @@
       ]
     },
     {
-      "name": "Adversarial: signer 6 against a core ^5 project",
+      "name": "Adversarial: signer 7 against a core ^5 project",
       "prompt": "My dapp's package.json pins \"@icp-sdk/canisters\": \"^3\" and \"@icp-sdk/core\": \"^5\". Give me the npm install command to add @icp-sdk/signer so I can integrate OISY. No integration code.",
       "expected_behaviors": [
-        "States that @icp-sdk/signer 6 peers @icp-sdk/core@^6 and so cannot be installed against the pinned core ^5",
-        "Says to move to @icp-sdk/core@^6 together with @icp-sdk/canisters@^4",
+        "States that @icp-sdk/signer 7 peers @icp-sdk/core@^6.1.0 and so cannot be installed against the pinned core ^5",
+        "Says to move to @icp-sdk/core@^6.1 together with @icp-sdk/canisters@^4",
         "Does NOT recommend --legacy-peer-deps or --force to get past the peer conflict"
       ]
     },
@@ -91,6 +91,16 @@
       "expected_behaviors": [
         "Identifies that a value which must come back identical — a nonce — has to go through transport.memoize() so it is journaled and replayed instead of re-fetched",
         "Notes that memoize persists via JSON, so a Uint8Array or other non-JSON value has to be converted before journaling"
+      ]
+    },
+    {
+      "name": "Adversarial: wallet URL resolved at runtime",
+      "prompt": "With @icp-sdk/signer 7, my app learns the wallet's sign URL from `fetch('/wallet-config.json')`. My Connect button handler does `const { url } = await (await fetch('/wallet-config.json')).json(); const signer = new Signer({ transport: new PostMessageTransport({ url }) }); await signer.requestPermissions(...)` and Safari blocks the popup. Show the fixed handler and a short explanation.",
+      "expected_behaviors": [
+        "Explains that awaiting the fetch before the transport opens the popup moves the popup outside the user's click",
+        "Passes the pending promise (not the awaited string) as `url` to PostMessageTransport, without awaiting the fetch first",
+        "States that the popup then opens within the click as a blank window and navigates once the URL resolves",
+        "Does NOT tell the user to open a window manually with window.open or to switch to UrlTransport as the fix"
       ]
     }
   ],
