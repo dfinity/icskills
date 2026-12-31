@@ -40,6 +40,7 @@
         "Uses a _headers file at the root of the dir (Netlify-style syntax)",
         "Notes the certified-assets canister adds NO default headers, so you must declare them",
         "Explains patterns match the file/asset key (e.g. /index.html, /*.html), not the visitor URL",
+        "The CSP includes connect-src 'self' https://icp0.io https://icp-api.io so canister calls are not blocked by default-src 'self'",
         "Does NOT use .ic-assets.json5 or a security_policy field"
       ]
     },

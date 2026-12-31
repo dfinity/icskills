@@ -138,7 +138,7 @@ A useful baseline — act like a senior security engineer and tighten the CSP fo
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'
+  Content-Security-Policy: default-src 'self'; connect-src 'self' https://icp0.io https://icp-api.io; img-src 'self' data:; style-src 'self' 'unsafe-inline'
 
 # Fingerprinted build assets never change — cache them hard
 /assets/*
@@ -150,6 +150,7 @@ A useful baseline — act like a senior security engineer and tighten the CSP fo
 ```
 
 Key rules:
+- **Keep both addresses in `connect-src`.** `@icp-sdk/core` calls canisters at `https://icp0.io` when the page is served from `icp0.io` and at `https://icp-api.io` on `icp.net` or a custom domain, and `default-src 'self'` blocks both; testing on one address does not show that the other is missing.
 - **Patterns match the file (asset key), not the visitor's URL.** Write `/index.html`, not `/`. For a SPA, a `Cache-Control` on `/index.html` (or `/*.html`) is what every `/*`-rewritten client route gets; a block written against a route like `/dashboard/*` matches no file and does nothing.
 - **All matching blocks contribute** — a file matching several blocks gets every block's headers (same-name values are combined comma-separated; `Set-Cookie` stays separate).
 - **`Content-Type` is special** — the bare `Content-Type: <type>` form overrides the stored media type of the matching file (use it for extension-less files like `/llms.txt`); it is single-valued, first-match-wins, and is *not* emitted as an ordinary header.

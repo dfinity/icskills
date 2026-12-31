@@ -64,7 +64,7 @@ Example: an `.ic-assets.json5` with a standard security policy, aggressive asset
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'
+  Content-Security-Policy: default-src 'self'; connect-src 'self' https://icp0.io https://icp-api.io; img-src 'self' data:; style-src 'self' 'unsafe-inline'
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
